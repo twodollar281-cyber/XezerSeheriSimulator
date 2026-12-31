@@ -9,6 +9,9 @@ var status_label: Label
 var money := 500
 var day_time := 0.35
 var pedestrian_obstacles: Array[Rect2] = []
+var traffic_clock := 0.0
+var traffic_x_green := true
+var traffic_lamps: Dictionary = {}
 
 func _ready() -> void:
 	_build_world()
@@ -16,6 +19,7 @@ func _ready() -> void:
 	_build_ui()
 
 func _process(delta: float) -> void:
+	_update_traffic_signals(delta)
 	_update_ambient_traffic(delta)
 	day_time = fmod(day_time + delta / 360.0, 1.0)
 	$Sun.light_energy = maxf(0.2, sin(day_time * TAU - 1.0) * 0.5 + 0.5) * 1.5
@@ -90,6 +94,7 @@ func _build_world() -> void:
 			pedestrian_obstacles.append(Rect2(Vector2(pos.x - w * 0.5 - 2.0, pos.z - depth * 0.5 - 2.0), Vector2(w + 4.0, depth + 4.0)))
 			_add_windows(pos, w, h, depth)
 	_add_waterfront()
+	_build_traffic_signals()
 	for i in range(18):
 		var x := randf_range(-170,170)
 		var z := randf_range(-170,170)
@@ -168,6 +173,7 @@ func _spawn_car(pos: Vector3, yaw: float, traffic_direction: Vector3 = Vector3.Z
 	car.rotation.y = yaw
 	car.set_meta("traffic_direction", traffic_direction.normalized())
 	car.set_meta("traffic_speed", randf_range(5.5, 9.0))
+	car.set_meta("current_traffic_speed", 0.0)
 	var paint: Color = [Color(0.68,0.12,0.09),Color(0.08,0.2,0.32),Color(0.75,0.72,0.65),Color(0.12,0.13,0.14)].pick_random()
 	car.add_child(_box("Body", Vector3(2.2,0.75,4.4), Vector3(0,0.55,0), paint))
 	car.add_child(_box("Cabin", Vector3(1.75,0.72,2.1), Vector3(0,1.25,-0.15), Color(0.12,0.2,0.24)))
@@ -177,6 +183,58 @@ func _spawn_car(pos: Vector3, yaw: float, traffic_direction: Vector3 = Vector3.Z
 	add_child(car)
 	cars.append(car)
 
+func _update_traffic_signals(delta: float) -> void:
+	traffic_clock = fmod(traffic_clock + delta, 24.0)
+	traffic_x_green = traffic_clock < 10.0
+	var x_green_lamp: MeshInstance3D = traffic_lamps.get("x_green")
+	var x_red_lamp: MeshInstance3D = traffic_lamps.get("x_red")
+	var z_green_lamp: MeshInstance3D = traffic_lamps.get("z_green")
+	var z_red_lamp: MeshInstance3D = traffic_lamps.get("z_red")
+	_set_signal_lamp(x_green_lamp, traffic_x_green)
+	_set_signal_lamp(x_red_lamp, not traffic_x_green)
+	_set_signal_lamp(z_green_lamp, not traffic_x_green)
+	_set_signal_lamp(z_red_lamp, traffic_x_green)
+
+func _set_signal_lamp(lamp: MeshInstance3D, enabled: bool) -> void:
+	if lamp == null:
+		return
+	var material := lamp.material_override as StandardMaterial3D
+	if material:
+		material.albedo_color = Color(0.12, 1.0, 0.22) if enabled else Color(0.035, 0.09, 0.04)
+		material.emission = material.albedo_color
+		material.emission_energy_multiplier = 1.8 if enabled else 0.0
+
+func _build_traffic_signals() -> void:
+	# A visible signalized junction at the central crossing.
+	for corner in [Vector2(-1,-1), Vector2(1,1)]:
+		var pole := _box("TrafficSignalPole", Vector3(0.18,3.8,0.18), Vector3(corner.x * 7.0,1.9,corner.y * 7.0), Color(0.12,0.14,0.15))
+		add_child(pole)
+		var head := _box("TrafficSignalHead", Vector3(0.55,1.35,0.42), Vector3(corner.x * 7.0,3.85,corner.y * 7.0), Color(0.035,0.04,0.045))
+		add_child(head)
+		for axis in ["x","z"]:
+			var red := _signal_lamp(Vector3(corner.x * 7.0,4.2,corner.y * 7.0 + (0.24 if axis == "x" else -0.24)), Color(0.8,0.04,0.025))
+			var green := _signal_lamp(Vector3(corner.x * 7.0,3.55,corner.y * 7.0 + (0.24 if axis == "x" else -0.24)), Color(0.04,0.8,0.12))
+			traffic_lamps[axis + "_red"] = red
+			traffic_lamps[axis + "_green"] = green
+			add_child(red)
+			add_child(green)
+	_update_traffic_signals(0.0)
+
+func _signal_lamp(pos: Vector3, color: Color) -> MeshInstance3D:
+	var lamp := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.16
+	sphere.height = 0.32
+	lamp.mesh = sphere
+	lamp.position = pos
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 1.8
+	lamp.material_override = mat
+	return lamp
+
 func _update_ambient_traffic(delta: float) -> void:
 	for car in cars:
 		if not is_instance_valid(car) or (player and player.current_car == car):
@@ -184,8 +242,31 @@ func _update_ambient_traffic(delta: float) -> void:
 		var direction: Vector3 = car.get_meta("traffic_direction", Vector3.ZERO)
 		if direction.length_squared() < 0.1:
 			continue
-		var speed := float(car.get_meta("traffic_speed", 6.5))
-		car.global_position += direction * speed * delta
+		var target_speed := float(car.get_meta("traffic_speed", 6.5))
+		var current_speed := float(car.get_meta("current_traffic_speed", 0.0))
+		var distance_to_junction := 999.0
+		if absf(direction.x) > 0.5 and absf(car.global_position.x) < 16.0:
+			distance_to_junction = -car.global_position.x * signf(direction.x)
+		elif absf(direction.z) > 0.5 and absf(car.global_position.z) < 16.0:
+			distance_to_junction = -car.global_position.z * signf(direction.z)
+		var has_red_light := (absf(direction.x) > 0.5 and not traffic_x_green) or (absf(direction.z) > 0.5 and traffic_x_green)
+		if has_red_light and distance_to_junction > 0.0 and distance_to_junction < 8.0:
+			target_speed = 0.0
+		# Maintain a safe gap from a slower vehicle travelling in the same lane.
+		for other in cars:
+			if other == car or not is_instance_valid(other):
+				continue
+			var other_direction: Vector3 = other.get_meta("traffic_direction", Vector3.ZERO)
+			if other_direction.dot(direction) < 0.95:
+				continue
+			var offset: Vector3 = other.global_position - car.global_position
+			var ahead := offset.dot(direction)
+			var lateral := (offset - direction * ahead).length()
+			if ahead > 0.0 and ahead < 8.0 and lateral < 1.5:
+				target_speed = minf(target_speed, float(other.get_meta("current_traffic_speed", 0.0)))
+		current_speed = move_toward(current_speed, target_speed, delta * (7.0 if target_speed < current_speed else 2.5))
+		car.set_meta("current_traffic_speed", current_speed)
+		car.global_position += direction * current_speed * delta
 		if direction.x > 0.0 and car.global_position.x > 250.0:
 			car.global_position.x = -250.0
 		elif direction.x < 0.0 and car.global_position.x < -250.0:
