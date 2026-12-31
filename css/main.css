@@ -4,3 +4,19 @@
 .hud-bottom{position:absolute;left:20px;bottom:20px;display:flex;gap:14px;flex-wrap:wrap;background:#071a27c9;border:1px solid #ffffff20;padding:10px 14px;color:#dce8ed;font-size:12px;backdrop-filter:blur(10px)}
 #job-text{max-width:360px;font-size:13px}.money{min-width:125px}.touch-controls{display:none;position:absolute;left:16px;bottom:18px;pointer-events:auto}.touch-controls button{min-width:46px;height:46px;margin:3px;border:1px solid #ffffff55;border-radius:11px;background:#071a27bb;color:#fff}.error{position:fixed;z-index:12;left:12px;right:12px;bottom:12px;background:#4a1717;color:#fff;padding:14px;border:1px solid #ff7777;border-radius:10px;white-space:pre-wrap}
 @media(max-width:650px){#map{width:112px;height:112px;right:12px;top:84px}.hud-bottom{left:12px;bottom:12px;max-width:58%;font-size:10px;padding:8px}.touch-controls{display:block}.touch-controls button{min-width:40px;height:40px}.location{max-width:60%}#job-text{font-size:11px}}
+
+/* Quality pass: cleaner glass UI and stronger visual hierarchy */
+.menu:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 76% 45%,transparent 0%,rgba(3,14,22,.18) 42%,rgba(3,14,22,.62) 100%)}
+.menu-card{position:relative;max-width:500px;padding:clamp(18px,3vw,30px);border:1px solid #ffffff22;background:linear-gradient(135deg,rgba(8,28,39,.72),rgba(8,24,32,.22));box-shadow:0 24px 80px #0004;backdrop-filter:blur(8px)}
+.menu h1{text-shadow:0 5px 28px #0008}
+.menu label{display:inline-flex;align-items:center;gap:10px;margin:18px 18px 0 0;color:#c2d0d5;font-size:12px}
+.menu select{border:1px solid #ffffff30;background:#102b3b;color:#fff;border-radius:3px;padding:8px 10px}
+.play-button{position:relative;overflow:hidden}
+.play-button:after{content:"";position:absolute;inset:0;transform:translateX(-110%);background:linear-gradient(100deg,transparent,#fff4,transparent);transition:transform .55s}
+.play-button:hover:after{transform:translateX(110%)}
+.location,.money,.hud-bottom,.hint{box-shadow:0 10px 34px #0004;border-radius:5px}
+#map{box-shadow:0 10px 34px #0008,inset 0 0 0 2px #ffffff22}
+.hud-bottom{border-radius:5px}
+.touch-controls button{box-shadow:0 5px 15px #0005;backdrop-filter:blur(8px);touch-action:none}
+.touch-controls button:active{background:#d5a84f;color:#152631;transform:scale(.96)}
+@media(max-width:650px){.menu-card{background:linear-gradient(135deg,rgba(8,28,39,.8),rgba(8,24,32,.34));padding:18px}.menu label{margin-top:12px}.menu-bottom{line-height:1.6}}
