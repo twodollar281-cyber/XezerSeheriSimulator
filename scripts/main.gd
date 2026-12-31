@@ -147,6 +147,7 @@ func _add_waterfront() -> void:
 func _spawn_car(pos: Vector3, yaw: float) -> void:
 	var car := Node3D.new()
 	car.name = "Vehicle"
+	car.add_to_group("city_vehicles")
 	car.position = pos
 	car.rotation.y = yaw
 	var paint: Color = [Color(0.68,0.12,0.09),Color(0.08,0.2,0.32),Color(0.75,0.72,0.65),Color(0.12,0.13,0.14)].pick_random()
