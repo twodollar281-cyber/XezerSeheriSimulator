@@ -42,8 +42,8 @@ export function createWorld(T, scene) {
     box(w,h,d,wall,x,h/2,z); box(w+.6,.5,d+.6,roofMat,x,h+.2,z);
     box(w+.9,.32,d+.9,mat(0x5b5148),x,.18,z);
     // front facade windows and sills
-    const cols=Math.max(2,Math.floor(w/3.4));
-    for(let f=0;f<floors;f++){
+    const cols=Math.max(2,Math.floor(w/5.2));
+    for(let f=0;f<floors;f+=Math.max(1,Math.floor(floors/5))){
       const yy=2.1+f*3.35;
       for(let c=0;c<cols;c++){
         const xx=x-w/2+1.7+c*((w-3.4)/(cols-1));
@@ -59,7 +59,7 @@ export function createWorld(T, scene) {
       }
     }
     // side windows
-    for(let f=0;f<floors;f++)for(let c=0;c<Math.max(2,Math.floor(d/4));c++){
+    for(let f=0;f<floors;f++)for(let c=0;c<Math.max(2,Math.floor(d/6));c++){
       const zz=z-d/2+2+c*4;
       box(.08,1.25,1.1,glass,x+w/2+.05,2.2+f*3.35,zz);
     }
@@ -88,7 +88,7 @@ export function createWorld(T, scene) {
   });
   // Street lights at regular intervals.
   const lampMetal=mat(0x333b40,.48), lampGlow=mat(0xffe2a0,.3,{emissive:0xffc56a,emissiveIntensity:.6});
-  for(let v=-240;v<=240;v+=80)for(let p=-220;p<=220;p+=55)for(const side of [-1,1]){
+  for(let v=-240;v<=240;v+=80)for(let p=-220;p<=220;p+=110)for(const side of [-1,1]){
     const x=v+side*13,z=p;
     box(.22,5,.22,lampMetal,x,2.5,z); box(1.8,.16,.22,lampMetal,x+side*.7,5,z);
     add(new T.SphereGeometry(.18,8,8),lampGlow,x+side*1.45,4.9,z);
