@@ -13,12 +13,12 @@ jobs:
         with:
           node-version: 20
       - name: Check JavaScript syntax
-        run: |
-          node --check js/game.js
-          node --check js/ui.js
-      - name: Check required files
+        run: npm run check
+      - name: Check required game files
         run: |
           test -s index.html
           test -s css/main.css
+          test -s js/world.js
+          test -s js/actors.js
           grep -q 'id="play"' index.html
           grep -q 'id="hud"' index.html
