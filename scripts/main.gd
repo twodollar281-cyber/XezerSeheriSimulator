@@ -1,6 +1,7 @@
 extends Node3D
 
 const PlayerScript = preload("res://scripts/player.gd")
+const HumanNPC = preload("res://scripts/human_npc.gd")
 var player: CharacterBody3D
 var cars: Array[Node3D] = []
 var hud: CanvasLayer
@@ -84,6 +85,7 @@ func _build_world() -> void:
 		_add_tree(Vector3(x,0,z))
 	for i in range(8):
 		_spawn_car(Vector3(randf_range(-130,130),0.45,randf_range(-130,130)), randf_range(0,TAU))
+	_spawn_npcs()
 
 func _box(label: String, size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
@@ -229,3 +231,25 @@ func _toggle_vehicle() -> void:
 		player.global_position = nearest.global_position
 	else:
 		status_label.text = "Yaxınlıqda avtomobil yoxdur"
+
+
+func _spawn_npcs() -> void:
+	var outfits := [
+		Color(0.16,0.28,0.52), Color(0.48,0.18,0.12),
+		Color(0.18,0.38,0.25), Color(0.48,0.42,0.30),
+		Color(0.22,0.22,0.25), Color(0.52,0.28,0.42)
+	]
+	var skins := [
+		Color(0.72,0.48,0.34), Color(0.88,0.66,0.48),
+		Color(0.48,0.29,0.2), Color(0.65,0.42,0.29)
+	]
+	for i in range(12):
+		var npc := HumanNPC.new()
+		npc.name = "CityResident_%02d" % i
+		npc.position = Vector3(randf_range(-155,155), 0.0, randf_range(-155,155))
+		if absf(npc.position.x) < 9.0 or absf(npc.position.z) < 9.0:
+			npc.position.x += 17.0
+		npc.outfit_color = outfits[i % outfits.size()]
+		npc.skin_color = skins[i % skins.size()]
+		npc.hair_color = [Color(0.07,0.055,0.045),Color(0.24,0.13,0.07),Color(0.42,0.34,0.22)][i % 3]
+		add_child(npc)
