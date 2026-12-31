@@ -206,7 +206,7 @@ func _set_signal_lamp(lamp: MeshInstance3D, enabled: bool) -> void:
 
 func _build_traffic_signals() -> void:
 	# A visible signalized junction at the central crossing.
-	for corner in [Vector2(-1,-1), Vector2(1,1)]:
+	for corner in [Vector2(-1,-1)]:
 		var pole := _box("TrafficSignalPole", Vector3(0.18,3.8,0.18), Vector3(corner.x * 7.0,1.9,corner.y * 7.0), Color(0.12,0.14,0.15))
 		add_child(pole)
 		var head := _box("TrafficSignalHead", Vector3(0.55,1.35,0.42), Vector3(corner.x * 7.0,3.85,corner.y * 7.0), Color(0.035,0.04,0.045))
