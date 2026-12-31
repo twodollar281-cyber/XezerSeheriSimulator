@@ -16,6 +16,7 @@ func _ready() -> void:
 	_build_ui()
 
 func _process(delta: float) -> void:
+	_update_ambient_traffic(delta)
 	day_time = fmod(day_time + delta / 360.0, 1.0)
 	$Sun.light_energy = maxf(0.2, sin(day_time * TAU - 1.0) * 0.5 + 0.5) * 1.5
 	if player and player.driving:
@@ -95,7 +96,22 @@ func _build_world() -> void:
 		if absf(x) < 20 or absf(z) < 20: continue
 		_add_tree(Vector3(x,0,z))
 	for i in range(8):
-		_spawn_car(Vector3(randf_range(-130,130),0.45,randf_range(-130,130)), randf_range(0,TAU))
+		var lane := float(randi_range(-5, 5)) * 38.0
+		var along := randf_range(-185.0, 185.0)
+		var direction: Vector3
+		var spawn: Vector3
+		var yaw := 0.0
+		if i % 2 == 0:
+			var side := 2.2 if i % 4 == 0 else -2.2
+			spawn = Vector3(along, 0.45, lane + side)
+			direction = Vector3.RIGHT if i % 4 == 0 else Vector3.LEFT
+			yaw = -PI * 0.5 if direction.x > 0.0 else PI * 0.5
+		else:
+			var side := 2.2 if i % 4 == 1 else -2.2
+			spawn = Vector3(lane + side, 0.45, along)
+			direction = Vector3.BACK if i % 4 == 1 else Vector3.FORWARD
+			yaw = 0.0 if direction.z < 0.0 else PI
+		_spawn_car(spawn, yaw, direction)
 	_spawn_npcs()
 
 func _box(label: String, size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
@@ -144,12 +160,14 @@ func _add_waterfront() -> void:
 	add_child(_box("CaspianSea", Vector3(520,0.2,48), Vector3(0,-0.08,235), Color(0.04,0.27,0.38)))
 	add_child(_box("WaterfrontPromenade", Vector3(520,0.35,12), Vector3(0,0.12,207), Color(0.66,0.62,0.51)))
 
-func _spawn_car(pos: Vector3, yaw: float) -> void:
+func _spawn_car(pos: Vector3, yaw: float, traffic_direction: Vector3 = Vector3.ZERO) -> void:
 	var car := Node3D.new()
 	car.name = "Vehicle"
 	car.add_to_group("city_vehicles")
 	car.position = pos
 	car.rotation.y = yaw
+	car.set_meta("traffic_direction", traffic_direction.normalized())
+	car.set_meta("traffic_speed", randf_range(5.5, 9.0))
 	var paint: Color = [Color(0.68,0.12,0.09),Color(0.08,0.2,0.32),Color(0.75,0.72,0.65),Color(0.12,0.13,0.14)].pick_random()
 	car.add_child(_box("Body", Vector3(2.2,0.75,4.4), Vector3(0,0.55,0), paint))
 	car.add_child(_box("Cabin", Vector3(1.75,0.72,2.1), Vector3(0,1.25,-0.15), Color(0.12,0.2,0.24)))
@@ -158,6 +176,24 @@ func _spawn_car(pos: Vector3, yaw: float) -> void:
 			car.add_child(_box("Wheel", Vector3(0.35,0.65,0.85), Vector3(x*1.05,0.36,z*1.35), Color(0.025,0.03,0.035)))
 	add_child(car)
 	cars.append(car)
+
+func _update_ambient_traffic(delta: float) -> void:
+	for car in cars:
+		if not is_instance_valid(car) or (player and player.current_car == car):
+			continue
+		var direction: Vector3 = car.get_meta("traffic_direction", Vector3.ZERO)
+		if direction.length_squared() < 0.1:
+			continue
+		var speed := float(car.get_meta("traffic_speed", 6.5))
+		car.global_position += direction * speed * delta
+		if direction.x > 0.0 and car.global_position.x > 250.0:
+			car.global_position.x = -250.0
+		elif direction.x < 0.0 and car.global_position.x < -250.0:
+			car.global_position.x = 250.0
+		elif direction.z > 0.0 and car.global_position.z > 250.0:
+			car.global_position.z = -250.0
+		elif direction.z < 0.0 and car.global_position.z < -250.0:
+			car.global_position.z = 250.0
 
 func _spawn_player() -> void:
 	player = PlayerScript.new()
