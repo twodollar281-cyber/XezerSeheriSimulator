@@ -37,6 +37,8 @@ var _current_motion := ""
 var _is_near_player := true
 var _idle_look_timer := 0.0
 var _turn_target := 0.0
+var _idle_behavior_timer := 0.0
+var _idle_clip_preference := "Idle"
 
 func _ready() -> void:
 	_add_collision()
@@ -57,8 +59,11 @@ func _physics_process(delta: float) -> void:
 
 	_wander_timer -= delta
 	_idle_look_timer -= delta
+	_idle_behavior_timer -= delta
 	if _wander_timer <= 0.0:
 		_pick_direction()
+	if _idle_behavior_timer <= 0.0 and _direction.length_squared() <= 0.01:
+		_choose_idle_behavior()
 
 	var walking := _direction.length_squared() > 0.01
 	velocity.x = _direction.x * walk_speed
@@ -69,17 +74,36 @@ func _physics_process(delta: float) -> void:
 		var desired_yaw := atan2(_direction.x, _direction.z)
 		rotation.y = lerp_angle(rotation.y, desired_yaw, minf(1.0, delta * 5.0))
 	else:
-		# Natural small head/body turns while waiting instead of frozen statues.
-		if _idle_look_timer <= 0.0:
+		# Pedestrians acknowledge a nearby player instead of staring in one direction.
+		if focus_target and global_position.distance_squared_to(focus_target.global_position) < 36.0:
+			var to_player := focus_target.global_position - global_position
+			to_player.y = 0.0
+			if to_player.length_squared() > 0.1:
+				rotation.y = lerp_angle(rotation.y, atan2(to_player.x, to_player.z), minf(1.0, delta * 2.2))
+		elif _idle_look_timer <= 0.0:
 			_idle_look_timer = randf_range(1.8, 4.2)
 			_turn_target = randf_range(-0.28, 0.28)
-		rotation.y = lerp_angle(rotation.y, rotation.y + _turn_target * delta, delta * 1.4)
+		else:
+			rotation.y = lerp_angle(rotation.y, rotation.y + _turn_target * delta, delta * 1.4)
 
 	move_and_slide()
 	if get_slide_collision_count() > 0 and walking:
 		# Choose a new heading after hitting a wall or another pedestrian.
 		_wander_timer = 0.0
-	_set_motion("Walk" if walking else "Idle")
+	_set_motion("Walk" if walking else _idle_clip_preference)
+
+func _choose_idle_behavior() -> void:
+	_idle_behavior_timer = randf_range(3.5, 8.0)
+	_idle_clip_preference = "Idle"
+	if _animation_player == null:
+		return
+	var candidates: Array[String] = []
+	for animation_name in _animation_player.get_animation_list():
+		var key := str(animation_name).to_lower()
+		if key.contains("phone") or key.contains("talk") or key.contains("sit"):
+			candidates.append(str(animation_name))
+	if not candidates.is_empty() and randf() < 0.32:
+		_idle_clip_preference = candidates.pick_random()
 
 func _add_collision() -> void:
 	var shape := CapsuleShape3D.new()
@@ -129,6 +153,9 @@ func _set_motion(preferred: String) -> void:
 	for animation_name in _animation_player.get_animation_list():
 		var lower_name := str(animation_name).to_lower()
 		if lower_name.ends_with("/" + preferred.to_lower()) or lower_name == preferred.to_lower():
+			wanted = str(animation_name)
+			break
+		if preferred != "Walk" and lower_name.contains(preferred.to_lower()):
 			wanted = str(animation_name)
 			break
 	if wanted.is_empty():
