@@ -1,13 +1,12 @@
 # Third-party 3D asset credits
 
-## Pedestrian character pack
-Eight rigged and animated human character models (Casual Man, Casual Woman, Business Man, Business Woman, Construction Worker, Soldier, Doctor, Runner) by **vinish.dev**.
+## Rigged pedestrian characters
 
-Source: https://vinish.dev/free-3d-models/people
+The city crowd uses 20 rigged, textured and animated GLB character models by **vinish.dev**:
 
-License: Creative Commons Attribution 4.0 International (CC BY 4.0).
+- Eight models from the People pack: https://vinish.dev/free-3d-models/people
+- Twelve models from the Casual People pack: https://vinish.dev/free-3d-models/casual-people
 
-Credit required by the license:
-"Casual Man" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0.
+Both packs are licensed under Creative Commons Attribution 4.0 International (CC BY 4.0), including commercial use with attribution. The models include skinned humanoid meshes and Idle, Walk and Run clips. The Android workflow downloads the original GLB packs during the build; binary source assets are not checked into this repository.
 
-The pack is downloaded during the native Android build from https://models.vinish.dev/people/people.zip. Models are not committed as binary files in this repository. The project uses the GLB files with their embedded materials, humanoid skeletons and Idle/Walk/Run animations.
+Attribution: "3D models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0." Individual model files also contain their own credit metadata. Models may be modified; any such changes must be identified.
