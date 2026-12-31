@@ -1,84 +1,22 @@
-(() => {
-  "use strict";
-  const state = { ready:false, running:false, keys:new Set(), yaw:0, pitch:.22, speed:0, money:500, last:0, player:null, camera:null, scene:null, renderer:null, car:null, inCar:false };
-  const $ = id => document.getElementById(id);
-  const fail = message => { const el=$("error"); el.hidden=false; el.textContent=message; $("loading").hidden=true; };
-  function material(color,roughness=.82){return new THREE.MeshStandardMaterial({color,roughness});}
-  function addBox(scene,w,h,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;}
-  function makeBuilding(scene,x,z,w,d,h,index){
-    const colors=[0x9eacb1,0xc6b7a0,0x8c9da6,0xb7a9a0,0x6d8994];
-    const body=addBox(scene,w,h,d,material(colors[index%colors.length]),x,h/2,z);
-    const rows=Math.max(2,Math.floor(h/4)),cols=Math.max(2,Math.floor(w/3));
-    const glass=material(0x233e4d,.35);
-    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
-      const wx=x-w/2+(c+.5)*w/cols,wy=2+r*3.1;
-      if(wy<h-.8){addBox(scene,.85,1.25,.08,glass,wx,wy,z+d/2+.045);addBox(scene,.85,1.25,.08,glass,wx,wy,z-d/2-.045);}
-    }
-    body.userData.building=true;
-  }
-  function init(){
-    if(!window.THREE){fail("3D mühərrik yüklənmədi. İnternet bağlantısını yoxla və səhifəni yenilə.");return;}
-    try{
-      const scene=new THREE.Scene();scene.background=new THREE.Color(0x9dbdce);scene.fog=new THREE.Fog(0x9dbdce,180,850);
-      const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,1200);
-      const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
-      renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputEncoding=THREE.sRGBEncoding;document.body.prepend(renderer.domElement);
-      scene.add(new THREE.HemisphereLight(0xd9efff,0x59634c,1.15));
-      const sun=new THREE.DirectionalLight(0xffe2b4,2);sun.position.set(-120,180,90);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
-      const ground=addBox(scene,1100,2,1100,material(0x647d58),0,-1.2,0);ground.receiveShadow=true;
-      const road=material(0x343b40),sidewalk=material(0xb4afa3),line=material(0xe6c96e);
-      const roads=[-240,-160,-80,0,80,160,240];
-      for(const v of roads){
-        addBox(scene,15,.12,540,road,v,.02,0);addBox(scene,540,.12,15,road,0,.025,v);
-        addBox(scene,1,.04,520,line,v,.1,0);addBox(scene,520,.04,1,line,0,.1,v);
-        addBox(scene,23,.2,540,sidewalk,v-19,.03,0);addBox(scene,23,.2,540,sidewalk,v+19,.03,0);
-        addBox(scene,540,.2,23,sidewalk,0,.03,v-19);addBox(scene,540,.2,23,sidewalk,0,.03,v+19);
-      }
-      let seed=9817;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-      let n=0;
-      for(let x=-300;x<=300;x+=40)for(let z=-300;z<=300;z+=40){
-        if(Math.abs(x%80)<1||Math.abs(z%80)<1||rand()<.18)continue;
-        const w=17+rand()*10,d=17+rand()*10,h=12+rand()*43;makeBuilding(scene,x+(rand()-.5)*8,z+(rand()-.5)*8,w,d,h,n++);
-      }
-      const sea=new THREE.Mesh(new THREE.PlaneGeometry(1100,180),new THREE.MeshStandardMaterial({color:0x267e9f,metalness:.28,roughness:.24}));sea.rotation.x=-Math.PI/2;sea.position.set(0,-.1,390);scene.add(sea);
-      const player=new THREE.Group();const skin=material(0xc88e69),shirt=material(0x263d59),pants=material(0x252b35);
-      const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.65,4,8),shirt);torso.position.y=1.25;player.add(torso);
-      const head=new THREE.Mesh(new THREE.SphereGeometry(.29,16,12),skin);head.position.y=2.05;player.add(head);
-      const legGeo=new THREE.CylinderGeometry(.13,.16,.8,8);for(const x of [-.2,.2]){const leg=new THREE.Mesh(legGeo,pants);leg.position.set(x,.42,0);player.add(leg);}
-      player.position.set(0,0,24);scene.add(player);
-      const car=new THREE.Group(),paint=new THREE.MeshPhysicalMaterial({color:0xb52f28,metalness:.55,roughness:.28,clearcoat:1});
-      addBox(car,4.2,1.05,2.1,paint,0,.85,0);addBox(car,2.25,.85,1.8,material(0x203746,.25),-.15,1.72,0);
-      const wheelMat=material(0x151719);for(const x of [-1.35,1.35])for(const z of [-1.12,1.12]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.28,16),wheelMat);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.48,z);car.add(wheel);}
-      car.position.set(12,0,24);scene.add(car);
-      state.scene=scene;state.camera=camera;state.renderer=renderer;state.player=player;state.car=car;state.ready=true;
-      let lookPointer=null,lastX=0,lastY=0;
-      renderer.domElement.addEventListener("pointerdown",e=>{lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});
-      renderer.domElement.addEventListener("pointermove",e=>{if(lookPointer!==e.pointerId||!state.running)return;state.yaw-=(e.clientX-lastX)*.006;state.pitch=THREE.MathUtils.clamp(state.pitch+(e.clientY-lastY)*.004,-.15,.8);lastX=e.clientX;lastY=e.clientY;});
-      const stopLook=e=>{if(lookPointer===e.pointerId)lookPointer=null;};
-      renderer.domElement.addEventListener("pointerup",stopLook);renderer.domElement.addEventListener("pointercancel",stopLook);
-      $("loading").hidden=true;resize();renderer.setAnimationLoop(frame);
-    }catch(err){console.error(err);fail("Oyun başladılmadı: "+(err?.message||String(err)));}
-  }
-  function resize(){if(!state.ready)return;state.camera.aspect=innerWidth/innerHeight;state.camera.updateProjectionMatrix();state.renderer.setSize(innerWidth,innerHeight);}
-  function frame(now){
-    if(!state.ready)return;const dt=Math.min(.04,(now-(state.last||now))/1000);state.last=now;
-    if(state.running){
-      const p=state.inCar?state.car:state.player;
-      if(state.keys.has("ArrowLeft"))state.yaw+=2*dt;if(state.keys.has("ArrowRight"))state.yaw-=2*dt;
-      const forward=(state.keys.has("KeyW")||state.keys.has("ArrowUp")?1:0)-(state.keys.has("KeyS")||state.keys.has("ArrowDown")?1:0);
-      const side=(state.keys.has("KeyA")?1:0)-(state.keys.has("KeyD")?1:0);
-      if(state.inCar){state.speed=THREE.MathUtils.clamp(state.speed+forward*20*dt,-12,30);state.speed*=Math.pow(.985,dt*60);p.rotation.y=state.yaw;p.position.x-=Math.sin(state.yaw)*state.speed*dt;p.position.z-=Math.cos(state.yaw)*state.speed*dt;}
-      else{const move=8*dt;p.position.x+=(-Math.sin(state.yaw)*forward+Math.cos(state.yaw)*side)*move;p.position.z+=(-Math.cos(state.yaw)*forward-Math.sin(state.yaw)*side)*move;p.rotation.y=state.yaw;}
-      const target=new THREE.Vector3(p.position.x+Math.sin(state.yaw)*8,2.2,p.position.z+Math.cos(state.yaw)*8);
-      const desired=new THREE.Vector3(p.position.x+Math.sin(state.yaw)*8,4.5+state.pitch*4,p.position.z+Math.cos(state.yaw)*8);
-      state.camera.position.lerp(desired,.12);state.camera.lookAt(target);
-    }
-    state.renderer.render(state.scene,state.camera);
-  }
-  function start(){if(!state.ready)return;state.running=true;$("menu").hidden=true;$("hud").hidden=false;$("hint").textContent="WASD — hərəkət · F — maşına min / düş · Siçan — kamera";}
-  function toggleCar(){if(!state.running)return;const p=state.player,c=state.car;if(state.inCar){p.position.set(c.position.x+3,0,c.position.z);p.visible=true;state.inCar=false;}else if(p.position.distanceTo(c.position)<5){state.inCar=true;p.visible=false;state.speed=0;}else $("hint").textContent="Maşına minmək üçün ona yaxınlaş.";}
-  function pause(){state.running=false;$("menu").hidden=false;$("hud").hidden=true;$("play").textContent="DAVAM ET";}
-  window.XezerGame={start,pause,toggleCar,keyDown:k=>state.keys.add(k),keyUp:k=>state.keys.delete(k)};
-  addEventListener("resize",resize);addEventListener("keydown",e=>{state.keys.add(e.code);if(e.code==="KeyF")toggleCar();if(e.code==="Escape")pause();});addEventListener("keyup",e=>state.keys.delete(e.code));
-  init();
-})();
+import{createWorld}from"./world.js";import{createActors}from"./actors.js";
+const T=window.THREE,$=id=>document.getElementById(id),state={run:false,keys:new Set(),yaw:0,pitch:.25,money:500,energy:100,clock:.35,job:0,step:0,car:null,last:performance.now()};
+let scene,cam,ren,world,actors,light,hemi,marker,weatherRain;
+const jobs=[{n:"Kuryer",pay:180,steps:[["Marketə get",40,40],["Xəstəxanaya çatdır",120,-40]]},{n:"Taksi",pay:320,steps:[["Restoranın yanına get",-40,40],["Dağlıca kəndinə sərnişin apar",-350,-280,true]]},{n:"Mexanik",pay:260,steps:[["Avtoservisdən hissə götür",-120,120],["Maşına çat",-200,120]]}];
+function say(t){$("hint").textContent=t}function blocked(x,z,r=1){return Math.abs(x)>475||z< -470||z>430||world.obstacles.some(o=>x>o.a-r&&x<o.b+r&&z>o.c-r&&z<o.d+r)}
+function start(){state.run=true;$("menu").hidden=true;$("hud").hidden=false;say("Xəzər şəhərinə xoş gəldin!")}
+function pause(){state.run=false;$("menu").hidden=false;$("hud").hidden=true;$("play").textContent="DAVAM ET"}
+function near(a,b,r){return Math.hypot(a.x-b.x,a.z-b.z)<r}
+function interact(){let p=actors.player.position,s=world.services.find(v=>near(p,{x:v[1],z:v[2]},14));if(s){let type=s[3];if(type==="food"){if(state.money<10)return say("10 ₼ lazımdır");state.money-=10;state.energy=100;say("Yemək aldın −10 ₼")}else if(type==="fuel"&&state.car){if(state.money<20)return say("20 ₼ lazımdır");state.money-=20;state.car.fuel=100;say("Yanacaq dolduruldu")}else if(type==="repair"&&state.car){if(state.money<30)return say("30 ₼ lazımdır");state.money-=30;state.car.hp=100;say("Maşın təmir edildi")}else say(type==="heal"?"Sağlamlığın bərpa olundu":"Polis məntəqəsi");return}let n=actors.npcs.find(n=>n.g.position.distanceTo(p)<4);say(n?["Salam!","Dağlıca kəndinə getməyi məsləhət görürəm.","Şəhərdə yeni işlər var."][Math.random()*3|0]:"Yaxınlıqda heç kim yoxdur.")}
+function vehicle(){let p=actors.player;if(state.car){if(Math.abs(state.car.speed)>2)return say("Əvvəlcə maşını saxla");p.position.set(state.car.g.position.x+3,0,state.car.g.position.z);p.visible=true;state.car=null;return}let c=actors.parked.filter(c=>c.g.position.distanceTo(p.position)<6).sort((a,b)=>a.g.position.distanceTo(p.position)-b.g.position.distanceTo(p.position))[0];if(!c)return say("Yaxınlıqda park edilmiş maşın yoxdur");state.car=c;p.visible=false;say("Maşına mindin")}
+function action(k){if(k==="KeyP"||k==="Escape")return pause();if(!state.run)return;if(k==="KeyF")vehicle();if(k==="KeyE")interact()}
+function init(){try{scene=new T.Scene();scene.background=new T.Color(0x91bdd4);scene.fog=new T.Fog(0x91bdd4,90,760);cam=new T.PerspectiveCamera(65,1,.2,1500);ren=new T.WebGLRenderer({antialias:true});ren.shadowMap.enabled=true;ren.outputColorSpace=T.SRGBColorSpace;document.body.prepend(ren.domElement);hemi=new T.HemisphereLight(0xd4edff,0x586344,.9);scene.add(hemi);light=new T.DirectionalLight(0xffe5c0,1.5);light.position.set(-100,170,100);light.castShadow=true;scene.add(light);world=createWorld(T,scene);actors=createActors(T,scene);marker=new T.Mesh(new T.ConeGeometry(1.4,4,12),new T.MeshBasicMaterial({color:0xffc451}));marker.position.y=14;scene.add(marker);let gems=[];for(let i=0;i<5;i++){let g=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshStandardMaterial({color:0x58e4ed,emissive:0x155866}));g.position.set([-300,280,340,-360,100][i],2,[-180,-260,250,180,300][i]);scene.add(g);gems.push(g)}state.gems=gems;let pts=[];for(let i=0;i<1000;i++)pts.push((Math.random()-.5)*800,Math.random()*35,(Math.random()-.5)*800);let geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(pts,3));weatherRain=new T.Points(geo,new T.PointsMaterial({color:0xc8e5f4,size:.2}));weatherRain.visible=false;scene.add(weatherRain);$("loading").hidden=true;resize();ren.setAnimationLoop(frame)}catch(e){console.error(e);$("error").hidden=false;$("error").textContent="Oyun xətası: "+e.message}}
+function resize(){if(!ren)return;ren.setPixelRatio(Math.min(devicePixelRatio,Number($("quality").value)));ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+function frame(now){let dt=Math.min(.05,(now-state.last)/1000);state.last=now;let p=state.car?state.car.g:actors.player;if(state.run){let f=(state.keys.has("KeyW")?1:0)-(state.keys.has("KeyS")?1:0),side=(state.keys.has("KeyA")?1:0)-(state.keys.has("KeyD")?1:0);if(state.car){let c=state.car,s=c.speed;s+=f*(f*s<0?25:13)*dt;s*=Math.pow(state.keys.has("Space")?.88:.985,dt*60);s=T.MathUtils.clamp(s,-9,c.fuel?c.hp*.24:0);state.yaw+=side*dt*Math.min(2,Math.abs(s)*.1);let x=p.position.x-Math.sin(state.yaw)*s*dt,z=p.position.z-Math.cos(state.yaw)*s*dt;if(blocked(x,z,2)){if(Math.abs(s)>7){c.hp=Math.max(5,c.hp-Math.abs(s)*.7);say("Toqquşma! Avtomobil zədələndi")}s*=-.25}else p.position.set(x,0,z);c.speed=s;c.fuel=Math.max(0,c.fuel-Math.abs(s)*dt*.025);c.wheels.forEach(w=>w.rotation.x-=s*dt)}else{let l=Math.hypot(f,side);if(l){let sp=state.keys.has("ShiftLeft")&&state.energy>0?8:3.5,a=state.yaw+Math.atan2(side,f),x=p.position.x+Math.sin(a)*sp*dt,z=p.position.z+Math.cos(a)*sp*dt;if(!blocked(x,p.position.z,.5))p.position.x=x;if(!blocked(p.position.x,z,.5))p.position.z=z;p.rotation.y=a;if(sp>4)state.energy=Math.max(0,state.energy-dt)}state.energy=Math.min(100,state.energy+dt*.1)}
+ actors.npcs.forEach(n=>{if(n.wait>0){n.wait-=dt;return}let k=n.axis;n.g.position[k]+=n.dir*n.speed*dt;if(Math.abs(n.g.position[k]-n.origin)>22)n.dir*=-1;n.g.rotation.y=k==="x"?(n.dir>0?Math.PI/2:-Math.PI/2):(n.dir>0?0:Math.PI)});
+ actors.traffic.forEach(t=>{let g=t.car.g,k=t.axis,x=g.position.x+(k==="x"?t.dir*t.speed*dt:0),z=g.position.z+(k==="z"?t.dir*t.speed*dt:0);if(!blocked(x,z,2)&&Math.abs(x)<250&&Math.abs(z)<250)g.position.set(x,0,z);else t.dir*=-1;g.rotation.y=k==="x"?(t.dir>0?Math.PI/2:-Math.PI/2):(t.dir>0?0:Math.PI);t.car.wheels.forEach(w=>w.rotation.x+=dt*4);g.visible=g.position.distanceTo(p.position)<300});
+ let job=jobs[state.job],st=job.steps[state.step],dist=Math.hypot(p.position.x-st[1],p.position.z-st[2]);marker.position.set(st[1],14,st[2]);marker.visible=true;$("job-text").textContent=job.n+" · "+st[0]+" · "+Math.round(dist)+" m";if(dist<9&&(!st[3]||state.car)){state.step++;if(state.step===job.steps.length){state.money+=job.pay;say(job.n+" işi tamamlandı! +"+job.pay+" ₼");state.job=(state.job+1)%jobs.length;state.step=0}else say("Mərhələ tamamlandı! Növbəti yerə get.")}state.clock=(state.clock+dt/360)%1;let mode=$("weather").value,weather=mode==="auto"?Math.floor(performance.now()/90000)%3:Number(mode),day=Math.max(.12,Math.sin(state.clock*6.28-1)*.5+.5);scene.background.set(weather===2?0x71828c:0x91bdd4).lerp(new T.Color(0x15283d),1-day);scene.fog.color.copy(scene.background);scene.fog.far=weather===2?180:weather===1?350:750;light.intensity=day*(weather===1?.7:1.7);hemi.intensity=.3+day*.7;weatherRain.visible=weather===1;weatherRain.position.copy(p.position);
+ state.gems.forEach(g=>{g.rotation.y+=dt*1.4;if(g.visible&&g.position.distanceTo(actors.player.position)<5){g.visible=false;state.money+=100;say("Gizli daş tapıldı! +100 ₼")}});
+ $("balance").textContent=state.money+" ₼";$("energy").textContent="Enerji "+Math.round(state.energy)+"%";$("clock").textContent=String(state.clock*24|0).padStart(2,"0")+":"+String(state.clock*1440%60|0).padStart(2,"0");$("vehicle-info").textContent=state.car?"Sürət "+Math.round(Math.abs(state.car.speed)*3.6)+" km/s · Yanacaq "+state.car.fuel.toFixed(0)+"% · Zədə "+(100-state.car.hp|0)+"%":"";drawMap()}
+ let target=new T.Vector3(p.position.x-Math.sin(state.yaw)*(state.car?10:7),4+state.pitch*7,p.position.z-Math.cos(state.yaw)*(state.car?10:7));cam.position.lerp(target,.12);cam.lookAt(p.position.x,1.3,p.position.z);ren.render(scene,cam)}
+function drawMap(){let c=$("map").getContext("2d"),p=actors.player.position;c.clearRect(0,0,220,220);c.fillStyle="#203a45";c.fillRect(0,0,220,220);c.save();c.translate(110,110);c.scale(.32,.32);c.translate(-p.x,-p.z);c.fillStyle="#87969a";world.roads.forEach(v=>{c.fillRect(v-7,-260,14,520);c.fillRect(-260,v-7,520,14)});world.services.forEach(v=>{c.fillStyle="#ffd071";c.fillRect(v[1]-5,v[2]-5,10,10)});c.fillStyle="#61e5f0";c.beginPath();c.arc(p.x,p.z,10,0,7);c.fill();c.restore()}
+window.XezerGame={start,pause,keyDown:k=>state.keys.add(k),keyUp:k=>state.keys.delete(k)};addEventListener("keydown",e=>{state.keys.add(e.code);if(!e.repeat)action(e.code)});addEventListener("keyup",e=>state.keys.delete(e.code));addEventListener("resize",resize);$("play").onclick=start;$("pause").onclick=pause;$("quality").onchange=resize;document.querySelectorAll("[data-key]").forEach(b=>{let k=b.dataset.key;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);state.keys.add(k);action(k)};b.onpointerup=b.onpointercancel=()=>state.keys.delete(k)});let look=null,lx=0,ly=0;addEventListener("pointerdown",e=>{if(e.target===ren?.domElement){look=e.pointerId;lx=e.clientX;ly=e.clientY}});addEventListener("pointermove",e=>{if(look===e.pointerId&&state.run){state.yaw-=(e.clientX-lx)*.006;state.pitch=T.MathUtils.clamp(state.pitch+(e.clientY-ly)*.004,-.1,.8);lx=e.clientX;ly=e.clientY}});addEventListener("pointerup",()=>look=null);init();
