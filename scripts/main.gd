@@ -209,9 +209,9 @@ func _build_ui() -> void:
 			if event.pressed: active_touch = event.index
 			elif event.index == active_touch: active_touch = -1; player.set_move_input(Vector2.ZERO); stick.position = Vector2(38,38)
 		elif event is InputEventScreenDrag and event.index == active_touch:
-			var delta := (event.position - joystick.size * 0.5).limit_length(43.0)
-			stick.position = Vector2(38,38) + delta
-			player.set_move_input(Vector2(delta.x/43.0,delta.y/43.0))
+			var touch_delta: Vector2 = (event.position - joystick.size * 0.5).limit_length(43.0)
+			stick.position = Vector2(38,38) + touch_delta
+			player.set_move_input(Vector2(touch_delta.x/43.0,touch_delta.y/43.0))
 	)
 	var actions := HBoxContainer.new()
 	actions.anchor_left = 1; actions.anchor_right = 1; actions.anchor_top = 1; actions.anchor_bottom = 1
