@@ -2,7 +2,7 @@ import {createWorld} from "./world.js";
 import {createActors} from "./actors.js";
 
 const T=window.THREE, $=id=>document.getElementById(id);
-const state={run:false,keys:new Set(),yaw:0,pitch:.25,money:500,energy:100,clock:.35,job:0,step:0,car:null,last:performance.now(),crashCooldown:0};
+const state={run:false,keys:new Set(),yaw:0,pitch:.25,money:500,energy:100,clock:.35,job:0,step:0,car:null,last:performance.now(),crashCooldown:0,firstPerson:false,inside:null,wanted:0,policeFlash:0};
 let scene,cam,ren,world,actors,light,hemi,marker,weatherRain;
 const jobs=[
  {n:"Kuryer",pay:180,steps:[["Marketə get",40,40],["Xəstəxanaya çatdır",120,-40]]},
@@ -34,16 +34,16 @@ function interact(){
 }
 function vehicle(){
  const p=actors.player;
- if(state.car){if(Math.abs(state.car.speed)>1.2)return say("Maşından düşmək üçün tam dayan");p.position.set(state.car.g.position.x+3,0,state.car.g.position.z);p.visible=true;state.car.speed=0;state.car=null;say("Avtomobildən düşdün");return}
+ if(state.car){if(Math.abs(state.car.speed)>1.2)return say("Maşından düşmək üçün tam dayan");p.position.set(state.car.g.position.x+3,0,state.car.g.position.z);p.visible=true;state.car.cabin.visible=false;state.firstPerson=false;state.car.speed=0;state.car=null;say("Avtomobildən düşdün");return}
  const c=actors.parked.filter(c=>c.g.position.distanceTo(p.position)<6).sort((a,b)=>a.g.position.distanceTo(p.position)-b.g.position.distanceTo(p.position))[0];
- if(!c)return say("Yaxınlıqda park edilmiş maşın yoxdur");state.car=c;state.yaw=c.g.rotation.y;p.visible=false;say("Mühərrik işə düşdü. Yola hazırsan!");
+ if(!c)return say("Yaxınlıqda park edilmiş maşın yoxdur");state.car=c;state.yaw=c.g.rotation.y;p.visible=false;c.cabin.visible=state.firstPerson;say("Mühərrik işə düşdü. V — kamera görünüşünü dəyiş.");
 }
-function action(k){if(k==="KeyP"||k==="Escape")return pause();if(!state.run)return;if(k==="KeyF")vehicle();if(k==="KeyE")interact()}
+function action(k){if(k==="KeyP"||k==="Escape")return pause();if(!state.run)return;if(k==="KeyF")vehicle();if(k==="KeyE")interact();if(k==="KeyV"&&state.car){state.firstPerson=!state.firstPerson;state.car.cabin.visible=state.firstPerson;say(state.firstPerson?"Birinci şəxs kamera":"Üçüncü şəxs kamera")} }
 function hitVehicle(c,other){
  const dx=c.g.position.x-other.g.position.x,dz=c.g.position.z-other.g.position.z;
  if(Math.hypot(dx,dz)<3.25&&state.crashCooldown<=0){
   const impact=Math.max(5,Math.abs(c.speed)*1.6);c.hp=Math.max(0,c.hp-impact);c.speed*=-.28;
-  state.crashCooldown=1.1;say("Toqquşma! Avtomobil zədə aldı.");
+  state.crashCooldown=1.1;state.wanted=Math.min(3,state.wanted+1);say("Toqquşma! Avtomobil zədə aldı. Polis xəbər tutdu.");
  }
 }
 function init(){
@@ -125,11 +125,28 @@ function frame(now){
   state.gems.forEach(g=>{g.rotation.y+=dt*1.4;if(g.visible&&g.position.distanceTo(actors.player.position)<5){g.visible=false;state.money+=100;say("Gizli daş tapıldı! +100 ₼")}});
   $("balance").textContent=state.money+" ₼";$("energy").textContent="Enerji "+Math.round(state.energy)+"%";
   $("clock").textContent=String(state.clock*24|0).padStart(2,"0")+":"+String(state.clock*1440%60|0).padStart(2,"0");
-  $("vehicle-info").textContent=state.car?"Sürət "+Math.round(Math.abs(state.car.speed)*3.6)+" km/s · Yanacaq "+state.car.fuel.toFixed(0)+"% · Zədə "+(100-state.car.hp|0)+"%":"";
+  $("vehicle-info").textContent=state.car?"Sürət "+Math.round(Math.abs(state.car.speed)*3.6)+" km/s · Yanacaq "+state.car.fuel.toFixed(0)+"% · Zədə "+(100-state.car.hp|0)+"%"+(state.wanted?" · POLİS "+state.wanted:""):(state.wanted?"POLİS TƏQİBİ · "+state.wanted:"");
   $("district-text").textContent=district(p.position.x,p.position.z);drawMap();
  }
- const target=new T.Vector3(p.position.x-Math.sin(state.yaw)*(state.car?12:7),4+state.pitch*7,p.position.z-Math.cos(state.yaw)*(state.car?12:7));
- cam.position.lerp(target,.12);cam.lookAt(p.position.x,1.3,p.position.z);ren.render(scene,cam);
+ if(state.car&&state.firstPerson){
+  const c=state.car.g,offset=new T.Vector3(0,2.05,-.38).applyAxisAngle(new T.Vector3(0,1,0),state.yaw);
+  cam.position.lerp(new T.Vector3(c.position.x+offset.x,c.position.y+offset.y,c.position.z+offset.z),.28);
+  cam.rotation.order="YXZ";cam.rotation.set(state.pitch,state.yaw,0);
+ }else{
+  const target=new T.Vector3(p.position.x-Math.sin(state.yaw)*(state.car?12:7),4+state.pitch*7,p.position.z-Math.cos(state.yaw)*(state.car?12:7));
+  cam.position.lerp(target,.12);cam.lookAt(p.position.x,1.3,p.position.z);
+ }
+ // Police pursuit activates after a traffic collision; officers follow the player.
+ const cop=actors.police,pg=cop.g,playerPos=state.car?state.car.g.position:actors.player.position;
+ if(state.wanted>0){
+  const dx=playerPos.x-pg.position.x,dz=playerPos.z-pg.position.z,dist=Math.hypot(dx,dz),ang=Math.atan2(-dx,-dz);
+  if(dist>8){pg.position.x+=dx/dist*dt*(9+state.wanted*2);pg.position.z+=dz/dist*dt*(9+state.wanted*2);pg.rotation.y=ang}
+  state.policeFlash+=dt*9;cop.g.children.forEach(ch=>{if(ch.material===undefined)return;if(ch.position.y>2.1)ch.material.emissiveIntensity=.4+Math.abs(Math.sin(state.policeFlash))*2});
+  if(dist<7&&state.car){state.car.speed*=.94;say("POLİS TƏQİBİ! Uzaqlaş və toqquşmalardan qaç.");}
+  if(dist>180)state.wanted=0;
+  pg.visible=true;
+ }else{pg.visible=false;pg.position.set(185,0,185)}
+ ren.render(scene,cam);
 }
 function drawMap(){
  const c=$("map").getContext("2d"),p=state.car?state.car.g.position:actors.player.position;
