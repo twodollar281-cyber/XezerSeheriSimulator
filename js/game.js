@@ -165,7 +165,26 @@ window.XezerGame={start,pause,keyDown:k=>state.keys.add(k),keyUp:k=>state.keys.d
 addEventListener("keydown",e=>{state.keys.add(e.code);if(!e.repeat)action(e.code)});
 addEventListener("keyup",e=>state.keys.delete(e.code));addEventListener("resize",resize);
 $("play").onclick=start;$("pause").onclick=pause;$("quality").onchange=resize;
-document.querySelectorAll("[data-key]").forEach(b=>{const k=b.dataset.key;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);state.keys.add(k);action(k)};b.onpointerup=b.onpointercancel=()=>state.keys.delete(k)});
+document.querySelectorAll("[data-key]").forEach(b=>{
+ const k=b.dataset.key;
+ b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);state.keys.add(k);b.classList.add("pressed");action(k);if(navigator.vibrate)navigator.vibrate(k==="KeyE"||k==="KeyF"?18:8)};
+ const release=()=>{state.keys.delete(k);b.classList.remove("pressed")};
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=release;
+});
+const joy=$("joystick"),knob=$("joystick-knob");
+if(joy&&knob){
+ let joyPointer=null;
+ const clearJoy=()=>{joyPointer=null;knob.style.transform="translate(0px,0px)";["KeyW","KeyA","KeyS","KeyD"].forEach(k=>state.keys.delete(k))};
+ joy.onpointerdown=e=>{e.preventDefault();joyPointer=e.pointerId;joy.setPointerCapture(e.pointerId);moveJoy(e);if(navigator.vibrate)navigator.vibrate(6)};
+ function moveJoy(e){
+  if(joyPointer!==e.pointerId)return;
+  const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,limit=r.width*.34,len=Math.hypot(dx,dy),scale=len>limit?limit/len:1,x=dx*scale,y=dy*scale;
+  knob.style.transform="translate("+x+"px,"+y+"px)";
+  const dead=13,ax=Math.abs(dx),ay=Math.abs(dy);
+  [["KeyA",dx< -dead],["KeyD",dx>dead],["KeyW",dy< -dead],["KeyS",dy>dead]].forEach(([k,on])=>on?state.keys.add(k):state.keys.delete(k));
+ }
+ joy.onpointermove=moveJoy;joy.onpointerup=clearJoy;joy.onpointercancel=clearJoy;joy.onlostpointercapture=clearJoy;
+}
 let look=null,lx=0,ly=0;
 addEventListener("pointerdown",e=>{if(e.target===ren?.domElement){look=e.pointerId;lx=e.clientX;ly=e.clientY}});
 addEventListener("pointermove",e=>{if(look===e.pointerId&&state.run){state.yaw-=(e.clientX-lx)*.006;state.pitch=T.MathUtils.clamp(state.pitch+(e.clientY-ly)*.004,-.1,.8);lx=e.clientX;ly=e.clientY}});
