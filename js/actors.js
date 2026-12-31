@@ -12,7 +12,8 @@ export function createActors(T, scene) {
     sphere(g,.245*(.92+(i%4)*.045),skin,0,1.98,0);
     // Hair cap, ears, eyes and nose give faces a readable silhouette.
     sphere(g,.25,hair,0,2.13,-.025);
-    box(g,.38,.12,.32,hair,0,2.23,.02);\n    if(i%4===1){const cap=mat(0x303b45);box(g,.49,.12,.49,cap,0,2.22,-.01);box(g,.32,.08,.34,cap,0,2.29,-.01)}
+    box(g,.38,.12,.32,hair,0,2.23,.02);
+    if(i%4===1){const cap=mat(0x303b45);box(g,.49,.12,.49,cap,0,2.22,-.01);box(g,.32,.08,.34,cap,0,2.29,-.01)}
     sphere(g,.045,skin,-.245,1.99,0);sphere(g,.045,skin,.245,1.99,0);
     sphere(g,.025,mat(0x17191c),-.085,2.01,-.218);sphere(g,.025,mat(0x17191c),.085,2.01,-.218);
     box(g,.055,.08,.07,skin,0,1.96,-.245);
