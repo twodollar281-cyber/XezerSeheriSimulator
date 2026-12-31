@@ -45,7 +45,7 @@ jobs:
       - name: Install Godot and export templates
         uses: chickensoft-games/setup-godot@v2
         with:
-          godot-version: 4.4.1
+          version: 4.4.1
           use-dotnet: false
           include-templates: true
       - name: Import project
