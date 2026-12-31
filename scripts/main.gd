@@ -245,13 +245,14 @@ func _toggle_vehicle() -> void:
 
 
 func _spawn_npcs() -> void:
-	# Eight distinct rigged pedestrian archetypes, repeated with varied scale and speed.
-	for i in range(16):
+	# Twenty distinct rigged and textured pedestrian archetypes; 24 active crowd slots.
+	for i in range(24):
 		var npc := HumanNPC.new()
 		npc.name = "CityResident_%02d" % i
-		npc.model_index = i % 8
+		npc.model_index = i % 20
 		npc.model_scale = randf_range(0.96, 1.04)
 		npc.walk_speed = randf_range(0.85, 1.25)
+		npc.focus_target = player
 		var spawn := Vector3.ZERO
 		var found_spot := false
 		for attempt in range(40):
