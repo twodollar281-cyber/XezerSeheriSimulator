@@ -26,12 +26,15 @@ export function createActors(T, scene) {
     }
     g.position.set(x,0,z);scene.add(g);return {g,limbs,phase:i*.7};
   }
-  function car(x,z,color){
+  function car(x,z,color,variant=0){
     const g=new T.Group(),paint=mat(color,.32,{metalness:.48}),dark=mat(0x1c252b,.45),glass=mat(0x294454,.18,{metalness:.25}),rubber=mat(0x111315,.95),rim=mat(0x9ca5a8,.28,{metalness:.75}),lamp=mat(0xffe7b2,.22,{emissive:0x8d713f,emissiveIntensity:.45}),tail=mat(0xa51f1b,.25,{emissive:0x50100b});
     // Car length runs along Z; nose points toward -Z.
-    box(g,2.05,.62,4.35,paint,0,.82,0);
-    box(g,1.92,.28,3.65,paint,0,1.13,.05);
-    box(g,1.72,.78,2.15,glass,0,1.58,.12);
+    const width=[2.05,1.9,2.2,2.0,2.28][variant%5],length=[4.35,4.0,4.8,4.25,4.65][variant%5];
+    box(g,width,.62,length,paint,0,.82,0);
+    box(g,width-.13,.28,length-.7,paint,0,1.13,.05);
+    box(g,width-.33,.78,variant%5===1?1.8:2.15,glass,0,1.58,.12);
+    if(variant%5===2){box(g,width+.06,.13,1.15,paint,0,1.22,-1.45);box(g,.18,.42,.22,paint,-width*.42,1.02,-1.4);box(g,.18,.42,.22,paint,width*.42,1.02,-1.4)}
+    if(variant%5===3){box(g,width+.12,.28,.85,paint,0,1.05,1.85);box(g,.12,.35,.18,paint,-width*.43,1.4,-.8);box(g,.12,.35,.18,paint,width*.43,1.4,-.8)}
     box(g,1.78,.12,2.25,dark,0,1.98,.12);
     box(g,1.92,.18,.12,paint,0,1.26,-2.12);
     box(g,1.92,.18,.12,paint,0,1.26,2.12);
@@ -47,6 +50,13 @@ export function createActors(T, scene) {
       box(g,.045,.48,1.85,dark,side*1.03,1.13,.12);
       box(g,.16,.055,.06,rim,side*1.06,1.22,-.35);
     }
+    // Visible cabin: seats, dashboard and steering wheel for first-person driving.
+    const cabin=new T.Group();g.add(cabin);
+    box(cabin,1.55,.16,.48,dark,0,1.25,-.72);
+    box(cabin,.68,.62,.16,dark,-.48,1.52,.63);box(cabin,.68,.62,.16,dark,.48,1.52,.63);
+    box(cabin,1.72,.18,.32,dark,0,1.28,-.98);
+    const wheel=new T.Mesh(new T.TorusGeometry(.28,.045,8,18),rim);wheel.position.set(-.48,1.48,-.66);wheel.rotation.y=Math.PI/2;cabin.add(wheel);
+    cabin.visible=false;
     const wheels=[];
     for(const side of [-1,1])for(const zz of [-1.42,1.42]){
       const w=new T.Group();w.position.set(side*1.02,.48,zz);g.add(w);
@@ -55,11 +65,11 @@ export function createActors(T, scene) {
       const cap=new T.Mesh(new T.CylinderGeometry(.09,.09,.27,12),dark);cap.rotation.z=Math.PI/2;w.add(cap);
       wheels.push(w);
     }
-    g.position.set(x,0,z);scene.add(g);return {g,wheels,hp:100,fuel:100,speed:0};
+    g.position.set(x,0,z);scene.add(g);return {g,wheels,hp:100,fuel:100,speed:0,cabin,variant};
   }
   const player=human(0,25,0),parked=[];
   const colors=[0xb52f28,0x285b91,0xd8d8d1,0x25282d,0x23805c,0xb5a080,0x7d4550];
-  for(let i=0;i<18;i++)parked.push(car(-220+(i%6)*88,-145+Math.floor(i/6)*115,colors[i%colors.length]));
+  for(let i=0;i<18;i++)parked.push(car(-220+(i%6)*88,-145+Math.floor(i/6)*115,colors[i%colors.length],i%5));
   const npcs=[];
   for(let i=0;i<48;i++){
     const axis=i%2?"x":"z",x=-215+Math.random()*430,z=-215+Math.random()*430,h=human(x,z,i+1);
@@ -68,8 +78,12 @@ export function createActors(T, scene) {
   const traffic=[];
   for(let i=0;i<16;i++){
     const axis=i%2?"x":"z",lane=(i%3-1)*80;
-    const c=car(axis==="x"?-235+Math.random()*470:lane,axis==="z"?-235+Math.random()*470:lane,colors[(i+2)%colors.length]);
+    const c=car(axis==="x"?-235+Math.random()*470:lane,axis==="z"?-235+Math.random()*470:lane,colors[(i+2)%colors.length],(i+2)%5);
     traffic.push({car:c,axis,dir:i%4<2?1:-1,speed:5+Math.random()*4});
   }
-  return {player:player.g,playerActor:player,parked,npcs,traffic};
+  const police=car(185,185,0xe5e9ec,1);
+  // Roof light bar, red/blue lenses.
+  const red=mat(0xe52b35,.25,{emissive:0x8c1018,emissiveIntensity:1.2}),blue=mat(0x2879ed,.25,{emissive:0x123d9a,emissiveIntensity:1.2});
+  box(police.g,.48,.13,.28,dark,0,2.12,0);box(police.g,.18,.14,.25,red,-.16,2.18,0);box(police.g,.18,.14,.25,blue,.16,2.18,0);
+  return {player:player.g,playerActor:player,parked,npcs,traffic,police};
 }
