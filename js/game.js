@@ -10,7 +10,7 @@ const jobs=[
  {n:"Mexanik",pay:260,steps:[["Avtoservisdən hissə götür",-120,120],["Maşına çat",-200,120]]}
 ];
 function say(t){$("hint").textContent=t}
-function blocked(x,z,r=1){return Math.abs(x)>475||z< -470||z>430||world.obstacles.some(o=>x>o.a-r&&x<o.b+r&&z>o.c-r&&z<o.d+r)}
+function blocked(x,z,r=1){if(state.inside)return Math.abs(x-state.inside.x)>7.5||Math.abs(z-state.inside.z)>6.5;return Math.abs(x)>475||z< -470||z>430||world.obstacles.some(o=>x>o.a-r&&x<o.b+r&&z>o.c-r&&z<o.d+r)}
 function district(x,z){
  if(x < -275 && z < -245)return "Dağlıca kəndi";
  if(z>380)return "Xəzər sahili";
@@ -24,7 +24,13 @@ function start(){state.run=true;$("menu").hidden=true;$("hud").hidden=false;say(
 function pause(){state.run=false;$("menu").hidden=false;$("hud").hidden=true;$("play").textContent="DAVAM ET";state.keys.clear()}
 function near(a,b,r){return Math.hypot(a.x-b.x,a.z-b.z)<r}
 function interact(){
- const p=actors.player.position,s=world.services.find(v=>near(p,{x:v[1],z:v[2]},14));
+ const p=actors.player.position;
+ if(state.inside){state.inside.group.visible=false;p.set(0,0,25);state.inside=null;say("Binadan çıxdın.");return}
+ if(!state.car){
+  const room=world.interiors.find(v=>Math.hypot(p.x-v.service[0],p.z-v.service[1])<17);
+  if(room){state.inside=room;room.group.visible=true;p.set(room.x,0,room.z+2);state.yaw=Math.PI;say(room.name+" interyerinə daxil oldun. E — çıxış.");return}
+ }
+ const s=world.services.find(v=>near(p,{x:v[1],z:v[2]},14));
  if(s){const type=s[3];if(type==="food"){if(state.money<10)return say("10 ₼ lazımdır");state.money-=10;state.energy=100;say("Yemək aldın −10 ₼")}
  else if(type==="fuel"&&state.car){if(state.money<20)return say("20 ₼ lazımdır");state.money-=20;state.car.fuel=100;say("Yanacaq dolduruldu")}
  else if(type==="repair"&&state.car){if(state.money<30)return say("30 ₼ lazımdır");state.money-=30;state.car.hp=100;say("Avtomobil təmir edildi")}
@@ -117,7 +123,7 @@ function frame(now){
   const job=jobs[state.job],step=job.steps[state.step],distance=Math.hypot(p.position.x-step[1],p.position.z-step[2]);
   marker.position.set(step[1],14,step[2]);marker.visible=true;
   $("job-text").textContent=job.n+" · "+step[0]+" · "+Math.round(distance)+" m";
-  if(distance<9&&(!step[3]||state.car)){state.step++;if(state.step===job.steps.length){state.money+=job.pay;say(job.n+" işi tamamlandı! +"+job.pay+" ₼");state.job=(state.job+1)%jobs.length;state.step=0}else say("Mərhələ tamamlandı! Növbəti yerə get.")}
+  if(!state.inside&&distance<9&&(!step[3]||state.car)){state.step++;if(state.step===job.steps.length){state.money+=job.pay;say(job.n+" işi tamamlandı! +"+job.pay+" ₼");state.job=(state.job+1)%jobs.length;state.step=0}else say("Mərhələ tamamlandı! Növbəti yerə get.")}
   state.clock=(state.clock+dt/360)%1;
   const mode=$("weather").value,weather=mode==="auto"?Math.floor(performance.now()/90000)%3:Number(mode),day=Math.max(.12,Math.sin(state.clock*6.28-1)*.5+.5);
   scene.background.set(weather===2?0x71828c:0x91bdd4).lerp(new T.Color(0x15283d),1-day);scene.fog.color.copy(scene.background);scene.fog.far=weather===2?180:weather===1?350:750;
@@ -126,7 +132,7 @@ function frame(now){
   $("balance").textContent=state.money+" ₼";$("energy").textContent="Enerji "+Math.round(state.energy)+"%";
   $("clock").textContent=String(state.clock*24|0).padStart(2,"0")+":"+String(state.clock*1440%60|0).padStart(2,"0");
   $("vehicle-info").textContent=state.car?"Sürət "+Math.round(Math.abs(state.car.speed)*3.6)+" km/s · Yanacaq "+state.car.fuel.toFixed(0)+"% · Zədə "+(100-state.car.hp|0)+"%"+(state.wanted?" · POLİS "+state.wanted:""):(state.wanted?"POLİS TƏQİBİ · "+state.wanted:"");
-  $("district-text").textContent=district(p.position.x,p.position.z);drawMap();
+  $("district-text").textContent=state.inside?state.inside.name:district(p.position.x,p.position.z);drawMap();
  }
  if(state.car&&state.firstPerson){
   const c=state.car.g,offset=new T.Vector3(0,2.05,-.38).applyAxisAngle(new T.Vector3(0,1,0),state.yaw);
@@ -138,14 +144,14 @@ function frame(now){
  }
  // Police pursuit activates after a traffic collision; officers follow the player.
  const cop=actors.police,pg=cop.g,playerPos=state.car?state.car.g.position:actors.player.position;
- if(state.wanted>0){
+ if(state.wanted>0&&!state.inside){
   const dx=playerPos.x-pg.position.x,dz=playerPos.z-pg.position.z,dist=Math.hypot(dx,dz),ang=Math.atan2(-dx,-dz);
   if(dist>8){pg.position.x+=dx/dist*dt*(9+state.wanted*2);pg.position.z+=dz/dist*dt*(9+state.wanted*2);pg.rotation.y=ang}
   state.policeFlash+=dt*9;cop.g.children.forEach(ch=>{if(ch.material===undefined)return;if(ch.position.y>2.1)ch.material.emissiveIntensity=.4+Math.abs(Math.sin(state.policeFlash))*2});
   if(dist<7&&state.car){state.car.speed*=.94;say("POLİS TƏQİBİ! Uzaqlaş və toqquşmalardan qaç.");}
   if(dist>180)state.wanted=0;
   pg.visible=true;
- }else{pg.visible=false;pg.position.set(185,0,185)}
+ }else{pg.visible=false;if(!state.inside)pg.position.set(185,0,185)}
  ren.render(scene,cam);
 }
 function drawMap(){
