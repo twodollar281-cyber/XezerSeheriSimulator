@@ -257,8 +257,10 @@ func _update_ambient_traffic(delta: float) -> void:
 		var junction_position := Vector3(roundf(car.global_position.x / 38.0) * 38.0, 0.0, roundf(car.global_position.z / 38.0) * 38.0)
 		var distance_to_next_junction := 999.0
 		if absf(direction.x) > 0.5:
+			junction_position.x = (ceilf(car.global_position.x / 38.0) if direction.x > 0.0 else floorf(car.global_position.x / 38.0)) * 38.0
 			distance_to_next_junction = (junction_position.x - car.global_position.x) * signf(direction.x)
 		else:
+			junction_position.z = (ceilf(car.global_position.z / 38.0) if direction.z > 0.0 else floorf(car.global_position.z / 38.0)) * 38.0
 			distance_to_next_junction = (junction_position.z - car.global_position.z) * signf(direction.z)
 		if distance_to_next_junction >= -0.5 and distance_to_next_junction <= 1.2 and junction_position.distance_to(last_junction) > 10.0 and car.get_meta("traffic_target_direction", Vector3.ZERO) == Vector3.ZERO:
 			car.set_meta("last_junction_position", junction_position)
