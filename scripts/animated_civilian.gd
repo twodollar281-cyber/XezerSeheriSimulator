@@ -41,6 +41,7 @@ var _idle_behavior_timer := 0.0
 var _idle_clip_preference := "Idle"
 var _separation_radius := 1.05
 var _separation_strength := 1.8
+var _vehicle_alert_radius := 7.0
 
 func _ready() -> void:
 	add_to_group("city_pedestrians")
@@ -69,7 +70,8 @@ func _physics_process(delta: float) -> void:
 		_choose_idle_behavior()
 
 	var crowd_avoidance := _calculate_crowd_avoidance()
-	var travel_direction := (_direction + crowd_avoidance).normalized()
+	var vehicle_avoidance := _calculate_vehicle_avoidance()
+	var travel_direction := (_direction + crowd_avoidance + vehicle_avoidance).normalized()
 	var walking := travel_direction.length_squared() > 0.01
 	velocity.x = travel_direction.x * walk_speed
 	velocity.z = travel_direction.z * walk_speed
@@ -109,6 +111,22 @@ func _calculate_crowd_avoidance() -> Vector3:
 			var distance := sqrt(distance_squared)
 			push += offset / distance * ((_separation_radius - distance) / _separation_radius)
 	return push * _separation_strength
+
+func _calculate_vehicle_avoidance() -> Vector3:
+	var push := Vector3.ZERO
+	if focus_target == null or not focus_target.get("driving"):
+		return push
+	var driven_vehicle: Node3D = focus_target.get("current_car")
+	if driven_vehicle == null or absf(float(focus_target.get("car_speed"))) < 2.0:
+		return push
+	var offset := global_position - driven_vehicle.global_position
+	offset.y = 0.0
+	var distance_squared := offset.length_squared()
+	if distance_squared > 0.01 and distance_squared < _vehicle_alert_radius * _vehicle_alert_radius:
+		var distance := sqrt(distance_squared)
+		var urgency := 1.0 - distance / _vehicle_alert_radius
+		push = offset.normalized() * urgency * 3.2
+	return push
 
 func _choose_idle_behavior() -> void:
 	_idle_behavior_timer = randf_range(3.5, 8.0)
