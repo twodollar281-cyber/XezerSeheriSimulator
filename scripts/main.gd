@@ -55,6 +55,14 @@ func _build_world() -> void:
 	sun.shadow_enabled = true
 	add_child(sun)
 	add_child(_box("Ground", Vector3(520, 0.4, 520), Vector3(0, -0.3, 0), Color(0.19, 0.3, 0.24)))
+	var floor_body := StaticBody3D.new()
+	var floor_shape := CollisionShape3D.new()
+	var floor_box := BoxShape3D.new()
+	floor_box.size = Vector3(520, 0.4, 520)
+	floor_shape.shape = floor_box
+	floor_shape.position.y = -0.3
+	floor_body.add_child(floor_shape)
+	add_child(floor_body)
 	for i in range(-5, 6):
 		_add_road(Vector3(i * 38.0, 0.02, 0), Vector3(11, 0.08, 520))
 		_add_road(Vector3(0, 0.03, i * 38.0), Vector3(520, 0.08, 11))
