@@ -48,6 +48,8 @@ jobs:
           version: 4.4.1
           use-dotnet: false
           include-templates: true
+      - name: Install Android Gradle build template
+        run: godot --headless --path . --install-android-build-template
       - name: Import project
         run: godot --headless --editor --path . --quit
       - name: Export Android APK
