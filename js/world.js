@@ -28,7 +28,7 @@ export function createWorld(T, scene) {
     for(let p of [-240,-160,-80,0,80,160,240]){
       for(let k=-3;k<=3;k++){
         box(1.8,.035,8,line,v+k*2,.035,p-14);
-        box(8,.035,1.8,line,p-14,v+k*2,.035);
+        box(8,.035,1.8,line,p-14,.035,v+k*2);
       }
     }
   }
