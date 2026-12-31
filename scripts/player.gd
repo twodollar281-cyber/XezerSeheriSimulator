@@ -45,7 +45,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var input_dir := move_input
 	if input_dir.length() < 0.05:
-		input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		input_dir = _read_keyboard_movement()
 	var basis_dir := Vector3(input_dir.x, 0, input_dir.y).rotated(Vector3.UP, camera_yaw)
 	var speed := sprint_speed if Input.is_key_pressed(KEY_SHIFT) else walk_speed
 	velocity.x = basis_dir.x * speed
@@ -86,6 +86,11 @@ func _update_camera(delta: float) -> void:
 	else:
 		camera.position = camera.position.lerp(Vector3(0, 2.4, 7.0 if not driving else 10.0), delta * 5.0)
 		camera.look_at(global_position + Vector3.UP * 1.1, Vector3.UP)
+
+func _read_keyboard_movement() -> Vector2:
+	var horizontal := float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A))
+	var vertical := float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W))
+	return Vector2(horizontal, vertical).limit_length(1.0)
 
 func set_move_input(value: Vector2) -> void:
 	move_input = value
