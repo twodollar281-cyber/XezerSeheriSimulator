@@ -1,0 +1,9 @@
+{
+  "name": "xezer-seheri-simulator",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "scripts": {
+    "check": "node --check js/game.js && node --check js/world.js && node --check js/actors.js"
+  }
+}
