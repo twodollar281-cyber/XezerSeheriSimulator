@@ -1,0 +1,6 @@
+{
+  "appId": "com.xezerseherisimulator.app",
+  "appName": "Xəzər Şəhəri Simulator",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
