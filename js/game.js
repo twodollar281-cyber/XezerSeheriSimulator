@@ -51,6 +51,11 @@
       const wheelMat=material(0x151719);for(const x of [-1.35,1.35])for(const z of [-1.12,1.12]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.28,16),wheelMat);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.48,z);car.add(wheel);}
       car.position.set(12,0,24);scene.add(car);
       state.scene=scene;state.camera=camera;state.renderer=renderer;state.player=player;state.car=car;state.ready=true;
+      let lookPointer=null,lastX=0,lastY=0;
+      renderer.domElement.addEventListener("pointerdown",e=>{lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});
+      renderer.domElement.addEventListener("pointermove",e=>{if(lookPointer!==e.pointerId||!state.running)return;state.yaw-=(e.clientX-lastX)*.006;state.pitch=THREE.MathUtils.clamp(state.pitch+(e.clientY-lastY)*.004,-.15,.8);lastX=e.clientX;lastY=e.clientY;});
+      const stopLook=e=>{if(lookPointer===e.pointerId)lookPointer=null;};
+      renderer.domElement.addEventListener("pointerup",stopLook);renderer.domElement.addEventListener("pointercancel",stopLook);
       $("loading").hidden=true;resize();renderer.setAnimationLoop(frame);
     }catch(err){console.error(err);fail("Oyun başladılmadı: "+(err?.message||String(err)));}
   }
@@ -65,7 +70,7 @@
       if(state.inCar){state.speed=THREE.MathUtils.clamp(state.speed+forward*20*dt,-12,30);state.speed*=Math.pow(.985,dt*60);p.rotation.y=state.yaw;p.position.x-=Math.sin(state.yaw)*state.speed*dt;p.position.z-=Math.cos(state.yaw)*state.speed*dt;}
       else{const move=8*dt;p.position.x+=(-Math.sin(state.yaw)*forward+Math.cos(state.yaw)*side)*move;p.position.z+=(-Math.cos(state.yaw)*forward-Math.sin(state.yaw)*side)*move;p.rotation.y=state.yaw;}
       const target=new THREE.Vector3(p.position.x+Math.sin(state.yaw)*8,2.2,p.position.z+Math.cos(state.yaw)*8);
-      const desired=new THREE.Vector3(p.position.x+Math.sin(state.yaw)*8,4.5,p.position.z+Math.cos(state.yaw)*8);
+      const desired=new THREE.Vector3(p.position.x+Math.sin(state.yaw)*8,4.5+state.pitch*4,p.position.z+Math.cos(state.yaw)*8);
       state.camera.position.lerp(desired,.12);state.camera.lookAt(target);
     }
     state.renderer.render(state.scene,state.camera);
