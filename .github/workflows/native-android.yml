@@ -23,22 +23,22 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Android SDK tools
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools'
-      - name: Install Android packages
+      # GitHub's Ubuntu runner already provides Android command-line tools.
+      # Do not use setup-android here: its default package list includes removed "tools".
+      - name: Install Android SDK packages
         run: |
+          yes | sdkmanager --licenses
           sdkmanager "platform-tools"
           sdkmanager "platforms;android-35"
           sdkmanager "build-tools;35.0.0"
-      - name: Download licensed 3D pedestrian pack
+      - name: Download licensed 3D pedestrian packs
         run: |
           mkdir -p assets/characters
           curl -fL --retry 3 https://models.vinish.dev/people/people.zip -o /tmp/people.zip
           unzip -j -o /tmp/people.zip '*.glb' -d assets/characters
-          test -f assets/characters/casual-man.glb
-          test -f assets/characters/runner-woman.glb
+          curl -fL --retry 3 https://vinish-models.pages.dev/casual-people/casual-people.zip -o /tmp/casual-people.zip
+          unzip -j -o /tmp/casual-people.zip '*.glb' -d assets/characters
+          test "$(find assets/characters -maxdepth 1 -name '*.glb' | wc -l)" -ge 20
           ls -lh assets/characters
       - name: Install Godot and export templates
         uses: chickensoft-games/setup-godot@v2
