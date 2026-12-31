@@ -1,21 +1,30 @@
 # Xəzər Şəhəri Simulator
 
-Brauzerdə işləyən 3D açıq dünya şəhər simulyatoru.
+3D açıq dünya şəhər simulyatoru. Layihə modullara ayrılıb və GitHub Pages üzərindən statik hostinq üçün hazırlanır.
 
-## Layihə quruluşu
-- `index.html` — səhifə və interfeys skeleti
-- `css/main.css` — menyu, HUD və mobil görünüş
-- `js/game.js` — Three.js səhnəsi, şəhər, oyunçu, kamera və avtomobil
-- `js/ui.js` — menyu, pauza və toxunma idarəetməsi
+## Fayl quruluşu
+- `index.html` — oyun menyusu, HUD və idarəetmə elementləri
+- `css/main.css` — vizual dizayn və mobil uyğunlaşma
+- `js/game.js` — oyun dövrü, kamera, idarəetmə, tapşırıqlar, hava, iqtisadiyyat və HUD
+- `js/world.js` — şəhər yolları, binalar, kənd, xidmət nöqtələri və ağaclar
+- `js/actors.js` — oyunçu, insan NPC-lər, park edilmiş avtomobillər və trafik
+
+## Hazırda köçürülmüş sistemlər
+- 3D şəhər səhnəsi, yollar, binalar, kənd və sahil
+- Oyunçu modeli, NPC-lərin hərəkəti və dialoqları
+- Park edilmiş avtomobillər və hərəkətli trafik
+- Avtomobilə minib-düşmə, sürətlənmə, yanacaq və toqquşma nəticəsində zədə
+- Kuryer, taksi və mexanik tapşırıqları, mərhələli mükafat sistemi
+- Market, restoran, xəstəxana, yanacaqdoldurma və avtoservis
+- Gizli kolleksiya daşları və pul mükafatı
+- Gecə-gündüz dövrü, yağış və duman
+- Minimap, enerji göstəricisi, balans və avtomobil məlumatları
+- Klaviatura, siçan kamerası və mobil toxunma düymələri
 
 ## İdarəetmə
-- **WASD / oxlar:** hərəkət
-- **Siçanı sürüşdür:** kamera
-- **F:** yaxınlıqdakı avtomobilə min / düş
-- **ESC:** pauza
-- Mobil: ekrandakı istiqamət düymələri
+WASD — hərəkət; Shift — qaçış; siçanı sürüşdür — kamera; F — avtomobilə min/düş; E — əlaqə/xidmət; P və ya Esc — pauza.
 
-Three.js CDN-dən yüklənir; ilk açılış üçün internet bağlantısı tələb olunur.
+## İşə salma
+GitHub Pages aktiv olduqda `index.html` açılır. Three.js CDN-dən yükləndiyi üçün internet bağlantısı lazımdır.
 
-## Hazırkı mərhələ
-Bu, kodun modullara ayrılmış ilkin işlək bazasıdır. Mövcud köhnə HTML prototipindəki missiyalar, NPC davranışları, trafik, iqtisadiyyat və xəritə detalları növbəti mərhələlərdə ayrıca sistemlərə köçürüləcək. Hələ tam oyun versiyası və ya bütün funksiyaların saxlanıldığı yekun köçürmə deyil.
+Qeyd: Bu mərhələ əvvəlki HTML prototipindəki əsas oyun sistemlərini ayrıca fayllara köçürən yeni baza tətbiqidir. Vizual və mexaniki uyğunluq üçün brauzerdə ayrıca sınaq və növbəti düzəlişlər lazımdır.
