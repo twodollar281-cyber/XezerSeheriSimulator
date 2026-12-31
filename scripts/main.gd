@@ -163,6 +163,10 @@ func _spawn_player() -> void:
 	player.name = "Player"
 	player.position = Vector3(3,0.1,8)
 	add_child(player)
+	# NPCs are created during world construction; attach the live player reference now.
+	for resident in get_children():
+		if resident is HumanNPC:
+			resident.focus_target = player
 
 func _build_ui() -> void:
 	hud = CanvasLayer.new()
