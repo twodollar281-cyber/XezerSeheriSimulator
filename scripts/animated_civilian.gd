@@ -36,7 +36,7 @@ func _physics_process(delta: float) -> void:
 	velocity.z = _direction.z * walk_speed
 	velocity.y = -0.1
 	if walking:
-		rotation.y = lerp_angle(rotation.y, atan2(-_direction.x, -_direction.z), delta * 4.0)
+		rotation.y = lerp_angle(rotation.y, atan2(_direction.x, _direction.z), delta * 4.0)
 	move_and_slide()
 	_set_motion("Walk" if walking else "Idle")
 
@@ -82,12 +82,12 @@ func _set_motion(preferred: String) -> void:
 		return
 	var wanted := ""
 	for animation_name in _animation_player.get_animation_list():
-		if animation_name.get_file().to_lower().contains(preferred.to_lower()):
+		if str(animation_name).to_lower().contains(preferred.to_lower()):
 			wanted = animation_name
 			break
 	if wanted.is_empty():
 		for animation_name in _animation_player.get_animation_list():
-			if preferred == "Walk" and animation_name.to_lower().contains("run"):
+			if preferred == "Walk" and str(animation_name).to_lower().contains("run"):
 				wanted = animation_name
 				break
 	if wanted.is_empty() or wanted == _current_motion:
