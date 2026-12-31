@@ -39,8 +39,11 @@ var _idle_look_timer := 0.0
 var _turn_target := 0.0
 var _idle_behavior_timer := 0.0
 var _idle_clip_preference := "Idle"
+var _separation_radius := 1.05
+var _separation_strength := 1.8
 
 func _ready() -> void:
+	add_to_group("city_pedestrians")
 	_add_collision()
 	_load_character()
 	_pick_direction()
@@ -65,13 +68,15 @@ func _physics_process(delta: float) -> void:
 	if _idle_behavior_timer <= 0.0 and _direction.length_squared() <= 0.01:
 		_choose_idle_behavior()
 
-	var walking := _direction.length_squared() > 0.01
-	velocity.x = _direction.x * walk_speed
-	velocity.z = _direction.z * walk_speed
+	var crowd_avoidance := _calculate_crowd_avoidance()
+	var travel_direction := (_direction + crowd_avoidance).normalized()
+	var walking := travel_direction.length_squared() > 0.01
+	velocity.x = travel_direction.x * walk_speed
+	velocity.z = travel_direction.z * walk_speed
 	velocity.y = -0.15
 
 	if walking:
-		var desired_yaw := atan2(_direction.x, _direction.z)
+		var desired_yaw := atan2(travel_direction.x, travel_direction.z)
 		rotation.y = lerp_angle(rotation.y, desired_yaw, minf(1.0, delta * 5.0))
 	else:
 		# Pedestrians acknowledge a nearby player instead of staring in one direction.
@@ -91,6 +96,19 @@ func _physics_process(delta: float) -> void:
 		# Choose a new heading after hitting a wall or another pedestrian.
 		_wander_timer = 0.0
 	_set_motion("Walk" if walking else _idle_clip_preference)
+
+func _calculate_crowd_avoidance() -> Vector3:
+	var push := Vector3.ZERO
+	for other in get_tree().get_nodes_in_group("city_pedestrians"):
+		if other == self or not is_instance_valid(other):
+			continue
+		var offset: Vector3 = global_position - other.global_position
+		offset.y = 0.0
+		var distance_squared := offset.length_squared()
+		if distance_squared > 0.001 and distance_squared < _separation_radius * _separation_radius:
+			var distance := sqrt(distance_squared)
+			push += offset / distance * ((_separation_radius - distance) / _separation_radius)
+	return push * _separation_strength
 
 func _choose_idle_behavior() -> void:
 	_idle_behavior_timer = randf_range(3.5, 8.0)
