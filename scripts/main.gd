@@ -172,6 +172,8 @@ func _spawn_car(pos: Vector3, yaw: float, traffic_direction: Vector3 = Vector3.Z
 	car.position = pos
 	car.rotation.y = yaw
 	car.set_meta("traffic_direction", traffic_direction.normalized())
+	car.set_meta("traffic_target_direction", Vector3.ZERO)
+	car.set_meta("last_junction_position", Vector3(99999.0, 0.0, 99999.0))
 	car.set_meta("traffic_speed", randf_range(5.5, 9.0))
 	car.set_meta("current_traffic_speed", 0.0)
 	var paint: Color = [Color(0.68,0.12,0.09),Color(0.08,0.2,0.32),Color(0.75,0.72,0.65),Color(0.12,0.13,0.14)].pick_random()
@@ -242,6 +244,29 @@ func _update_ambient_traffic(delta: float) -> void:
 		var direction: Vector3 = car.get_meta("traffic_direction", Vector3.ZERO)
 		if direction.length_squared() < 0.1:
 			continue
+		var target_direction: Vector3 = car.get_meta("traffic_target_direction", Vector3.ZERO)
+		if target_direction.length_squared() > 0.1:
+			direction = direction.slerp(target_direction, minf(1.0, delta * 2.8)).normalized()
+			car.set_meta("traffic_direction", direction)
+			car.rotation.y = atan2(-direction.x, -direction.z)
+			if direction.dot(target_direction) > 0.995:
+				direction = target_direction
+				car.set_meta("traffic_direction", direction)
+				car.set_meta("traffic_target_direction", Vector3.ZERO)
+		var last_junction: Vector3 = car.get_meta("last_junction_position", Vector3(99999.0, 0.0, 99999.0))
+		var junction_position := Vector3(roundf(car.global_position.x / 38.0) * 38.0, 0.0, roundf(car.global_position.z / 38.0) * 38.0)
+		var distance_to_next_junction := 999.0
+		if absf(direction.x) > 0.5:
+			distance_to_next_junction = (junction_position.x - car.global_position.x) * signf(direction.x)
+		else:
+			distance_to_next_junction = (junction_position.z - car.global_position.z) * signf(direction.z)
+		if distance_to_next_junction >= -0.5 and distance_to_next_junction <= 1.2 and junction_position.distance_to(last_junction) > 10.0 and car.get_meta("traffic_target_direction", Vector3.ZERO) == Vector3.ZERO:
+			car.set_meta("last_junction_position", junction_position)
+			var roll := randf()
+			if roll < 0.16:
+				car.set_meta("traffic_target_direction", direction.rotated(Vector3.UP, PI * 0.5).normalized())
+			elif roll < 0.32:
+				car.set_meta("traffic_target_direction", direction.rotated(Vector3.UP, -PI * 0.5).normalized())
 		var target_speed := float(car.get_meta("traffic_speed", 6.5))
 		var current_speed := float(car.get_meta("current_traffic_speed", 0.0))
 		var distance_to_junction := 999.0
