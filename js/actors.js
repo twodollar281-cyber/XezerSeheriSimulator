@@ -1,0 +1,9 @@
+export function createActors(T,s){
+ const mat=c=>new T.MeshStandardMaterial({color:c}),box=(p,w,h,d,m,x,y,z)=>{let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);p.add(o);return o};
+ function human(x,z,i){let g=new T.Group(),skin=mat([0xd6a07b,0xb77c56,0x8e5c40][i%3]),shirt=mat([0x2e6380,0x9b3d35,0x376d4b,0x6b588b,0xd0b66b][i%5]),pants=mat(0x30343a);box(g,.62,.8,.36,shirt,0,1.2,0);let h=new T.Mesh(new T.SphereGeometry(.25,14,12),skin);h.position.y=1.85;g.add(h);box(g,.5,.16,.46,mat(0x29211c),0,2.04,-.02);for(let x of[-.18,.18])box(g,.2,.72,.22,pants,x,.43,0);g.position.set(x,0,z);s.add(g);return g}
+ function car(x,z,c){let g=new T.Group(),paint=mat(c),glass=mat(0x203c4c),wheels=[];box(g,4.2,1,2,paint,0,.75,0);box(g,2.3,.8,1.7,glass,-.1,1.6,0);for(let x of[-1.35,1.35])for(let z of[-1.05,1.05]){let w=new T.Mesh(new T.CylinderGeometry(.44,.44,.25,12),mat(0x151719));w.rotation.z=Math.PI/2;w.position.set(x,.45,z);g.add(w);wheels.push(w)}g.position.set(x,0,z);s.add(g);return {g,wheels,hp:100,fuel:100,speed:0}}
+ let player=human(0,25,0),parked=[];for(let i=0;i<14;i++)parked.push(car(-220+i%7*70,-130+(i/7|0)*80,[0xb52f28,0x285b91,0xdddddd,0x25282d,0x23805c][i%5]));
+ let npcs=[];for(let i=0;i<60;i++){let axis=i%2?"x":"z",g=human(-220+Math.random()*440,-220+Math.random()*440,i+1);npcs.push({g,axis,dir:Math.random()<.5?-1:1,speed:1+Math.random()*1.3,origin:axis==="x"?g.position.x:g.position.z,wait:0})}
+ let traffic=[];for(let i=0;i<18;i++){let axis=i%2?"x":"z",c=car(axis==="x"?-240+Math.random()*480:(i%3-1)*80,axis==="z"?-240+Math.random()*480:(i%3-1)*80,[0xe6e6e6,0x2c6597,0xb13a2e,0x252525][i%4]);traffic.push({car:c,axis,dir:i%4<2?1:-1,speed:7+Math.random()*5})}
+ return {player,parked,npcs,traffic};
+}
