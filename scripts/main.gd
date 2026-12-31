@@ -8,6 +8,7 @@ var hud: CanvasLayer
 var status_label: Label
 var money := 500
 var day_time := 0.35
+var pedestrian_obstacles: Array[Rect2] = []
 
 func _ready() -> void:
 	_build_world()
@@ -76,6 +77,16 @@ func _build_world() -> void:
 			var pos := Vector3(x * 38.0 + randf_range(-4, 4), h * 0.5, z * 38.0 + randf_range(-4, 4))
 			var color: Color = [Color(0.72,0.68,0.58),Color(0.55,0.64,0.68),Color(0.76,0.72,0.62),Color(0.48,0.55,0.59)].pick_random()
 			add_child(_box("Building", Vector3(w,h,depth), pos, color))
+			var building_body := StaticBody3D.new()
+			building_body.position = pos
+			var building_collision := CollisionShape3D.new()
+			var building_shape := BoxShape3D.new()
+			building_shape.size = Vector3(w, h, depth)
+			building_collision.shape = building_shape
+			building_collision.position.y = 0.0
+			building_body.add_child(building_collision)
+			add_child(building_body)
+			pedestrian_obstacles.append(Rect2(Vector2(pos.x - w * 0.5 - 2.0, pos.z - depth * 0.5 - 2.0), Vector2(w + 4.0, depth + 4.0)))
 			_add_windows(pos, w, h, depth)
 	_add_waterfront()
 	for i in range(18):
@@ -241,8 +252,22 @@ func _spawn_npcs() -> void:
 		npc.model_index = i % 8
 		npc.model_scale = randf_range(0.96, 1.04)
 		npc.walk_speed = randf_range(0.85, 1.25)
-		var spawn := Vector3(randf_range(-155,155), 0.0, randf_range(-155,155))
-		if absf(spawn.x) < 10.0 or absf(spawn.z) < 10.0:
-			spawn.x += 18.0
+		var spawn := Vector3.ZERO
+		var found_spot := false
+		for attempt in range(40):
+			var candidate := Vector3(randf_range(-170,170), 0.0, randf_range(-170,170))
+			if absf(candidate.x) < 8.0 or absf(candidate.z) < 8.0:
+				continue
+			var blocked := false
+			for bounds in pedestrian_obstacles:
+				if bounds.has_point(Vector2(candidate.x, candidate.z)):
+					blocked = true
+					break
+			if not blocked:
+				spawn = candidate
+				found_spot = true
+				break
+		if not found_spot:
+			spawn = Vector3(randf_range(-160,160), 0.0, randf_range(-160,160))
 		npc.position = spawn
 		add_child(npc)
