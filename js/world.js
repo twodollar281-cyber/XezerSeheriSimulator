@@ -124,5 +124,25 @@ export function createWorld(T, scene) {
     box(2.2,3,.15,mat(0x503c30),x,1.5,z-5.1);
     solid(x,z,13,11);
   }
-  return {roads,obstacles,services};
+
+  // Compact enterable interiors are placed in a separate interior zone.
+  const interiors=[];
+  services.forEach(([name,x,z,type],i)=>{
+    const room=new T.Group();room.position.set(700+(i%3)*34,0,700+Math.floor(i/3)*34);scene.add(room);
+    const floor=mat(0x756a58),insideWall=mat([0xd5c5a7,0xc9d2d0,0xb7c2c7,0xcab49a,0x8c9698,0xaaa9a0][i]),wood=mat(0x654b36),shelf=mat(0x4b5554),lamp=mat(0xffdf9a,.35,{emissive:0xffcf75,emissiveIntensity:.7});
+    box(18,.35,16,floor,0,-.1,0,room);
+    box(18,5,.35,insideWall,0,2.4,-8,room);box(.35,5,16,insideWall,-9,2.4,0,room);box(.35,5,16,insideWall,9,2.4,0,room);
+    box(18,5,.35,insideWall,0,2.4,8,room);
+    box(18,.3,16,mat(0x3b4144),0,5,0,room);
+    // Front entrance gap with a visible door frame.
+    box(.25,3.5,.25,wood,-2,1.7,7.7,room);box(.25,3.5,.25,wood,2,1.7,7.7,room);box(4.2,.22,.25,wood,0,3.45,7.7,room);
+    for(let k=0;k<3;k++){box(5,.35,1.1,shelf,-5.2,1.0+k*.85,-4+k*.7,room);box(5,.35,1.1,shelf,5.2,1.0+k*.85,-4+k*.7,room)}
+    box(4,.9,1.5,wood,0,.45,-2,room);box(4.2,.12,1.7,mat(0x9a7956),0,.95,-2,room);
+    box(.35,.35,.35,lamp,0,4.55,0,room);
+    const signCanvas=document.createElement("canvas");signCanvas.width=512;signCanvas.height=128;
+    const ctx=signCanvas.getContext("2d");ctx.fillStyle="#102c38";ctx.fillRect(0,0,512,128);ctx.fillStyle="#f3d59a";ctx.font="bold 54px sans-serif";ctx.textAlign="center";ctx.fillText(name.toUpperCase(),256,82);
+    const sign=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(signCanvas)}));sign.position.set(0,3.8,-7.7);sign.scale.set(7,1.8,1);room.add(sign);
+    room.visible=false;interiors.push({group:room,name,x:room.position.x,z:room.position.z,service:[x,z,type]});
+  });
+  return {roads,obstacles,services,interiors};
 }
