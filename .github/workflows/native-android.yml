@@ -13,9 +13,14 @@ on:
       - '.github/workflows/native-android.yml'
       - '.github/workflows/import-project-zip.yml'
 
+concurrency:
+  group: native-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   android:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -49,10 +54,13 @@ jobs:
           version: 4.4.1
           use-dotnet: false
           include-templates: true
+      - name: Import project and check GDScript
+        run: |
+          godot --headless --editor --path . --quit 2>&1 | tee godot-import.log
+          test ${PIPESTATUS[0]} -eq 0
       - name: Install Android Gradle build template
-        run: godot --headless --path . --install-android-build-template
-      - name: Import project
-        run: godot --headless --editor --path . --quit
+        timeout-minutes: 5
+        run: timeout 300s godot --headless --path . --install-android-build-template
       - name: Export Android APK
         run: godot --headless --path . --export-debug "Android" build/XezerSeheriSimulator.apk
       - name: Upload native APK
