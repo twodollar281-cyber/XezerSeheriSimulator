@@ -59,8 +59,14 @@ jobs:
           godot --headless --editor --path . --quit 2>&1 | tee godot-import.log
           test ${PIPESTATUS[0]} -eq 0
       - name: Install Android Gradle build template
-        timeout-minutes: 5
-        run: timeout 300s godot --headless --path . --install-android-build-template
+        run: |
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          mkdir -p "$TEMPLATE_DIR"
+          curl -fL --retry 3 --connect-timeout 20 --max-time 180 \
+            "https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_android_source.zip" \
+            -o "$TEMPLATE_DIR/android_source.zip"
+          unzip -t "$TEMPLATE_DIR/android_source.zip"
+          test -s "$TEMPLATE_DIR/android_source.zip"
       - name: Export Android APK
         run: godot --headless --path . --export-debug "Android" build/XezerSeheriSimulator.apk
       - name: Upload native APK
