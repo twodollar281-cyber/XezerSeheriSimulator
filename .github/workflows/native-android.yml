@@ -58,6 +58,29 @@ jobs:
         run: |
           godot --headless --editor --path . --quit 2>&1 | tee godot-import.log
           test ${PIPESTATUS[0]} -eq 0
+      - name: Install Android Gradle build template
+        run: |
+          set -euo pipefail
+          EXPORT_TEMPLATES="/tmp/Godot_v4.4.1-stable_export_templates.tpz"
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          mkdir -p "$TEMPLATE_DIR"
+          curl -fL --retry 3 --connect-timeout 20 --max-time 240 \
+            "https://github.com/godotengine/godot-builds/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz" \
+            -o "$EXPORT_TEMPLATES"
+          unzip -t "$EXPORT_TEMPLATES"
+          ANDROID_SOURCE_ENTRY="$(unzip -Z1 "$EXPORT_TEMPLATES" | grep -E '(^|/)android_source[.]zip        run: godot --headless --path . --export-debug "Android" build/XezerSeheriSimulator.apk
+      - name: Upload native APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: xezer-seheri-native-android-apk
+          path: build/XezerSeheriSimulator.apk
+          if-no-files-found: error
+          retention-days: 14
+ | head -n 1)"
+          test -n "$ANDROID_SOURCE_ENTRY"
+          unzip -p "$EXPORT_TEMPLATES" "$ANDROID_SOURCE_ENTRY" > "$TEMPLATE_DIR/android_source.zip"
+          unzip -t "$TEMPLATE_DIR/android_source.zip"
+          test -s "$TEMPLATE_DIR/android_source.zip"
       - name: Export Android APK
         run: godot --headless --path . --export-debug "Android" build/XezerSeheriSimulator.apk
       - name: Upload native APK
