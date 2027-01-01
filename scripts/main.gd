@@ -2,6 +2,20 @@ extends Node3D
 
 const PlayerScript = preload("res://scripts/player.gd")
 const HumanNPC = preload("res://scripts/animated_civilian.gd")
+const City = preload("res://scripts/city.gd")
+const Hud = preload("res://scripts/hud.gd")
+const Extras = preload("res://scripts/extras.gd")
+const Menu = preload("res://scripts/menu.gd")
+var extras: Node3D
+var menu: Control
+var view: Control
+var hunger := 100.0
+var water := 100.0
+var waypoint := Vector3.ZERO
+var has_waypoint := false
+var goal := Vector3(-6.8, 0, -19)
+var has_pizza := false
+var marker: MeshInstance3D
 var player: CharacterBody3D
 var cars: Array[Node3D] = []
 var hud: CanvasLayer
@@ -21,21 +35,36 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_update_traffic_signals(delta)
 	_update_ambient_traffic(delta)
-	day_time = fmod(day_time + delta / 360.0, 1.0)
-	$Sun.light_energy = maxf(0.2, sin(day_time * TAU - 1.0) * 0.5 + 0.5) * 1.5
-	if player and player.driving:
-		status_label.text = "XƏZƏR ŞƏHƏRİ  •  %d ₼  •  SÜRƏT %d km/s" % [money, int(abs(player.car_speed) * 3.6)]
-	else:
-		status_label.text = "XƏZƏR ŞƏHƏRİ  •  %d ₼  •  ŞƏHƏRİ KƏŞF ET" % money
+	day_time = fmod(day_time + delta / 720.0, 1.0)
+	$Sun.light_energy = maxf(0.2, sin(day_time * TAU - 1.0) * 0.5 + 0.5) * 1.3
+	marker.position = goal + Vector3(0, 5, 0)
+	hunger = maxf(0.0, hunger - delta * 0.15)
+	water = maxf(0.0, water - delta * 0.2)
+	var here: Vector3 = extras.map_pos()
+	if has_waypoint and Vector2(here.x - waypoint.x, here.z - waypoint.z).length() < 6.0:
+		has_waypoint = false
+	if has_pizza and Vector2(here.x - goal.x, here.z - goal.z).length() < 4.0:
+		money += 60
+		has_pizza = false
+		goal = extras.PIZZA
+		extras.coin.play()
+		view.say("Sifariş çatdırıldı: +60 AZN")
+
+func start_job() -> void:
+	has_pizza = true
+	goal = Vector3(randi_range(-3, 3) * 38.0, 0, randi_range(1, 4) * 38.0 + 19.0)
+	view.say("Paket götürüldü")
+
+func open_phone() -> void:
+	var list := [["Xəritə", menu.open_map], ["Hədəfi sil", func(): has_waypoint = false]]
+	if has_pizza:
+		list.append(["Sifarişi ləğv et", func():
+			has_pizza = false
+			goal = extras.PIZZA])
+	menu.open("Telefon", list)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
-		player.camera_yaw -= event.relative.x * 0.003
-		player.camera_pitch = clampf(player.camera_pitch - event.relative.y * 0.002, -0.8, 0.35)
-	elif event is InputEventScreenDrag and event.position.x > get_viewport().size.x * 0.38:
-		player.camera_yaw -= event.relative.x * 0.006
-		player.camera_pitch = clampf(player.camera_pitch - event.relative.y * 0.004, -0.8, 0.35)
-	elif event is InputEventKey and event.pressed and not event.echo:
+	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F: _toggle_vehicle()
 		elif event.keycode == KEY_V: player.toggle_camera()
 
@@ -45,7 +74,7 @@ func _build_world() -> void:
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.12, 0.3, 0.48)
+	sky_mat.sky_top_color = Color(0.22, 0.48, 0.82)
 	sky_mat.sky_horizon_color = Color(0.72, 0.78, 0.79)
 	sky.sky_material = sky_mat
 	environment.sky = sky
@@ -60,6 +89,7 @@ func _build_world() -> void:
 	sun.rotation_degrees = Vector3(-48, -32, 0)
 	sun.light_color = Color(1.0, 0.86, 0.68)
 	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 80.0
 	add_child(sun)
 	add_child(_box("Ground", Vector3(520, 0.4, 520), Vector3(0, -0.3, 0), Color(0.19, 0.3, 0.24)))
 	var floor_body := StaticBody3D.new()
@@ -67,39 +97,12 @@ func _build_world() -> void:
 	var floor_box := BoxShape3D.new()
 	floor_box.size = Vector3(520, 0.4, 520)
 	floor_shape.shape = floor_box
-	floor_shape.position.y = -0.3
+	floor_shape.position.y = -0.12
 	floor_body.add_child(floor_shape)
 	add_child(floor_body)
-	for i in range(-5, 6):
-		_add_road(Vector3(i * 38.0, 0.02, 0), Vector3(11, 0.08, 520))
-		_add_road(Vector3(0, 0.03, i * 38.0), Vector3(520, 0.08, 11))
-	for x in range(-4, 5):
-		for z in range(-4, 5):
-			if abs(x) < 2 and abs(z) < 2: continue
-			var h := randf_range(9.0, 31.0)
-			var w := randf_range(12.0, 22.0)
-			var depth := randf_range(12.0, 22.0)
-			var pos := Vector3(x * 38.0 + randf_range(-4, 4), h * 0.5, z * 38.0 + randf_range(-4, 4))
-			var color: Color = [Color(0.72,0.68,0.58),Color(0.55,0.64,0.68),Color(0.76,0.72,0.62),Color(0.48,0.55,0.59)].pick_random()
-			add_child(_box("Building", Vector3(w,h,depth), pos, color))
-			var building_body := StaticBody3D.new()
-			building_body.position = pos
-			var building_collision := CollisionShape3D.new()
-			var building_shape := BoxShape3D.new()
-			building_shape.size = Vector3(w, h, depth)
-			building_collision.shape = building_shape
-			building_collision.position.y = 0.0
-			building_body.add_child(building_collision)
-			add_child(building_body)
-			pedestrian_obstacles.append(Rect2(Vector2(pos.x - w * 0.5 - 2.0, pos.z - depth * 0.5 - 2.0), Vector2(w + 4.0, depth + 4.0)))
-			_add_windows(pos, w, h, depth)
+	City.new().build(self, pedestrian_obstacles)
 	_add_waterfront()
 	_build_traffic_signals()
-	for i in range(18):
-		var x := randf_range(-170,170)
-		var z := randf_range(-170,170)
-		if absf(x) < 20 or absf(z) < 20: continue
-		_add_tree(Vector3(x,0,z))
 	for i in range(8):
 		var lane := float(randi_range(-5, 5)) * 38.0
 		var along := randf_range(-185.0, 185.0)
@@ -131,35 +134,6 @@ func _box(label: String, size: Vector3, pos: Vector3, color: Color) -> MeshInsta
 	mat.roughness = 0.82
 	node.material_override = mat
 	return node
-
-func _add_road(pos: Vector3, size: Vector3) -> void:
-	add_child(_box("Asphalt", size, pos, Color(0.105,0.13,0.15)))
-	if size.x < size.z:
-		for z in range(-240,241,18):
-			add_child(_box("LaneMark", Vector3(0.22,0.03,7), Vector3(pos.x,0.09,z), Color(0.86,0.78,0.54)))
-	else:
-		for x in range(-240,241,18):
-			add_child(_box("LaneMark", Vector3(7,0.03,0.22), Vector3(x,0.1,pos.z), Color(0.86,0.78,0.54)))
-
-func _add_windows(pos: Vector3, w: float, h: float, d: float) -> void:
-	for floor_i in range(1, int(h / 4.0)):
-		for side in [-1,1]:
-			for col in range(2):
-				var window := _box("Window", Vector3(1.7,1.2,0.12), pos + Vector3((col-0.5)*w*0.48, floor_i*3.1-h*0.5, side*(d*0.5+0.07)), Color(0.13,0.27,0.34))
-				add_child(window)
-
-func _add_tree(pos: Vector3) -> void:
-	add_child(_box("TreeTrunk", Vector3(0.65,3,0.65), pos + Vector3(0,1.5,0), Color(0.28,0.18,0.11)))
-	var crown := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 2.2
-	mesh.height = 4.4
-	crown.mesh = mesh
-	crown.position = pos + Vector3(0,4,0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.12,0.32,0.18)
-	crown.material_override = mat
-	add_child(crown)
 
 func _add_waterfront() -> void:
 	add_child(_box("CaspianSea", Vector3(520,0.2,48), Vector3(0,-0.08,235), Color(0.04,0.27,0.38)))
@@ -308,6 +282,8 @@ func _spawn_player() -> void:
 	player.name = "Player"
 	player.position = Vector3(3,0.1,8)
 	add_child(player)
+	player.blockers = pedestrian_obstacles
+	_spawn_bike()
 	# NPCs are created during world construction; attach the live player reference now.
 	for resident in get_children():
 		if resident is HumanNPC:
@@ -315,68 +291,51 @@ func _spawn_player() -> void:
 
 func _build_ui() -> void:
 	hud = CanvasLayer.new()
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hud)
-	var panel := PanelContainer.new()
-	panel.position = Vector2(18,18)
-	panel.custom_minimum_size = Vector2(330,54)
-	hud.add_child(panel)
-	status_label = Label.new()
-	status_label.text = "XƏZƏR ŞƏHƏRİ  •  500 ₼"
-	status_label.add_theme_font_size_override("font_size",18)
-	panel.add_child(status_label)
-	var pause_btn := Button.new()
-	pause_btn.text = "Ⅱ"
-	pause_btn.anchor_left = 1; pause_btn.anchor_right = 1
-	pause_btn.position = Vector2(-76,18)
-	pause_btn.custom_minimum_size = Vector2(56,52)
-	pause_btn.pressed.connect(func(): get_tree().paused = not get_tree().paused)
-	hud.add_child(pause_btn)
-	var joystick := Control.new()
-	joystick.position = Vector2(28,-175)
-	joystick.anchor_top = 1; joystick.anchor_bottom = 1
-	joystick.custom_minimum_size = Vector2(140,140)
-	hud.add_child(joystick)
-	var base := ColorRect.new()
-	base.position = Vector2(5,5)
-	base.size = Vector2(120,120)
-	base.color = Color(0.04,0.12,0.18,0.48)
-	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	joystick.add_child(base)
-	var stick := Button.new()
-	stick.text = "●"
-	stick.position = Vector2(38,38)
-	stick.custom_minimum_size = Vector2(54,54)
-	stick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	joystick.add_child(stick)
-	var active_touch := -1
-	joystick.gui_input.connect(func(event):
-		if event is InputEventScreenTouch:
-			if event.pressed: active_touch = event.index
-			elif event.index == active_touch: active_touch = -1; player.set_move_input(Vector2.ZERO); stick.position = Vector2(38,38)
-		elif event is InputEventScreenDrag and event.index == active_touch:
-			var touch_delta: Vector2 = (event.position - joystick.size * 0.5).limit_length(43.0)
-			stick.position = Vector2(38,38) + touch_delta
-			player.set_move_input(Vector2(touch_delta.x/43.0,touch_delta.y/43.0))
-	)
-	var actions := HBoxContainer.new()
-	actions.anchor_left = 1; actions.anchor_right = 1; actions.anchor_top = 1; actions.anchor_bottom = 1
-	actions.position = Vector2(-250,-145)
-	actions.add_theme_constant_override("separation",10)
-	hud.add_child(actions)
-	for data in [["F","MAŞIN"],["V","KAMERA"]]:
-		var b := Button.new()
-		b.text = data[0] + "\n" + data[1]
-		b.custom_minimum_size = Vector2(76,68)
-		if data[0] == "F": b.pressed.connect(_toggle_vehicle)
-		else: b.pressed.connect(player.toggle_camera)
-		actions.add_child(b)
+	extras = Extras.new()
+	extras.game = self
+	add_child(extras)
+	view = Hud.new()
+	view.game = self
+	hud.add_child(view)
+	menu = Menu.new()
+	menu.game = self
+	hud.add_child(menu)
+	var beam := CylinderMesh.new()
+	beam.top_radius = 1.2
+	beam.bottom_radius = 1.2
+	beam.height = 10.0
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.65, 0.25, 0.9, 0.35)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam.material = mat
+	marker = MeshInstance3D.new()
+	marker.mesh = beam
+	add_child(marker)
+
+func _spawn_bike() -> void:
+	var bike := Node3D.new()
+	bike.position = Vector3(3, 0.08, 4)
+	bike.set_meta("is_bike", true)
+	# Modelin önü -X tərəfdədir: -90° döndərib uzunluğu təxminən 2.1 m edirik.
+	var model: Node3D = load("res://assets/models/ninja_h2.glb").instantiate()
+	model.rotation.y = -PI * 0.5
+	model.scale = Vector3.ONE * 0.82
+	model.position = Vector3(0.05, 0.07, -0.07)
+	bike.add_child(model)
+	var red := Color(0.8, 0.07, 0.05)
+	bike.add_child(_box("PizzaBox", Vector3(0.6, 0.48, 0.5), Vector3(0, 1.12, 0.78), red))
+	add_child(bike)
+	cars.append(bike)
 
 func _toggle_vehicle() -> void:
+	if extras.interact():
+		return
 	if player.driving:
-		player.driving = false
-		player.current_car = null
-		player.car_speed = 0
-		player.position += Vector3(2,0,0)
+		player.position += player.current_car.global_transform.basis.x * 1.0
+		player.set_riding(false)
 		return
 	var nearest: Node3D
 	var distance := 6.0
@@ -386,12 +345,9 @@ func _toggle_vehicle() -> void:
 			distance = d
 			nearest = car
 	if nearest:
+		nearest.set_meta("traffic_direction", Vector3.ZERO)
 		player.current_car = nearest
-		player.driving = true
-		player.global_position = nearest.global_position
-	else:
-		status_label.text = "Yaxınlıqda avtomobil yoxdur"
-
+		player.set_riding(true)
 
 func _spawn_npcs() -> void:
 	# Twenty distinct rigged and textured pedestrian archetypes; 24 active crowd slots.
@@ -405,7 +361,7 @@ func _spawn_npcs() -> void:
 		var spawn := Vector3.ZERO
 		var found_spot := false
 		for attempt in range(40):
-			var candidate := Vector3(randf_range(-170,170), 0.0, randf_range(-170,170))
+			var candidate := Vector3(randf_range(-70,70), 0.0, randf_range(-70,70))
 			if absf(candidate.x) < 8.0 or absf(candidate.z) < 8.0:
 				continue
 			var blocked := false
