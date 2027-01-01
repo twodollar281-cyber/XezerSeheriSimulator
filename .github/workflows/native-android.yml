@@ -65,19 +65,13 @@ jobs:
           set -o pipefail
           godot --headless --editor --path . --quit 2>&1 | tee godot-import.log
 
-      - name: Install Android Gradle build template into project
-        timeout-minutes: 3
-        run: |
-          set -euo pipefail
-          timeout --signal=TERM --kill-after=15s 120s godot --headless --editor --path . --install-android-build-template --quit --verbose 2>&1 | tee android-template-install.log
-          test -d android/build
-          test -f android/build/build.gradle
-
-      - name: Export Android APK
+      - name: Export Android APK (install Gradle template during export)
+        timeout-minutes: 15
         run: |
           set -euo pipefail
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/XezerSeheriSimulator.apk
+          godot --headless --path . --install-android-build-template --export-debug "Android" build/XezerSeheriSimulator.apk --verbose 2>&1 | tee android-export.log
+          test -d android/build
           test -s build/XezerSeheriSimulator.apk
 
       - name: Upload native APK
