@@ -11,6 +11,7 @@ on:
       - 'assets/**'
       - 'export_presets.cfg'
       - '.github/workflows/native-android.yml'
+      - '.github/workflows/import-project-zip.yml'
 
 jobs:
   android:
