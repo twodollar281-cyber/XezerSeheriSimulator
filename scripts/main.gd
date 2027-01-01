@@ -1,4 +1,5 @@
 extends Node3D
+# Native Android CI parser validation is run before export-template installation.
 
 const PlayerScript = preload("res://scripts/player.gd")
 const HumanNPC = preload("res://scripts/animated_civilian.gd")
