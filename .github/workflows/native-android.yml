@@ -58,17 +58,6 @@ jobs:
         run: |
           godot --headless --editor --path . --quit 2>&1 | tee godot-import.log
           test ${PIPESTATUS[0]} -eq 0
-      - name: Install Android Gradle build template
-        run: |
-          set -euo pipefail
-          EXPORT_TEMPLATES="/home/runner/downloads/export_templates.zip"
-          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.4.1.stable"
-          mkdir -p "$TEMPLATE_DIR"
-          ANDROID_SOURCE_ENTRY="$(unzip -Z1 "$EXPORT_TEMPLATES" | grep -E '(^|/)android_source[.]zip$' | head -n 1)"
-          test -n "$ANDROID_SOURCE_ENTRY"
-          unzip -p "$EXPORT_TEMPLATES" "$ANDROID_SOURCE_ENTRY" > "$TEMPLATE_DIR/android_source.zip"
-          unzip -t "$TEMPLATE_DIR/android_source.zip"
-          test -s "$TEMPLATE_DIR/android_source.zip"
       - name: Export Android APK
         run: godot --headless --path . --export-debug "Android" build/XezerSeheriSimulator.apk
       - name: Upload native APK
